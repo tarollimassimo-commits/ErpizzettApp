@@ -108,14 +108,14 @@
                 </div>
 
                 <!-- Pulsante Sincronizza Ora -->
-                <button id="sync-now-btn" onclick="manualSyncNow()" title="Sincronizza ora con Google Sheet" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
-                    <i data-lucide="refresh-cw" class="w-5 h-5" id="sync-now-icon"></i>
-                </button>
-
-                <!-- Badge Comande Attive Forno -->
-                <button onclick="switchTab('kds')" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                <!-- Badge Comande Attive Forno & Cucina -->
+                <button onclick="openKdsStation('forno')" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" id="kds-indicator-dot"></span>
-                    <span>Forno: <strong id="header-kds-count" class="text-amber-400">0</strong></span>
+                    <span>Forno: <strong id="header-kds-forno-count" class="text-amber-400">0</strong></span>
+                </button>
+                <button onclick="openKdsStation('cucina')" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span>Cucina: <strong id="header-kds-cucina-count" class="text-sky-400">0</strong></span>
                 </button>
 
                 <!-- Toggle Audio Notifiche -->
@@ -300,16 +300,26 @@
 
         <!-- 3. VISTA FORNO / CUCINA (KDS) -->
         <section id="view-kds" class="view-section hidden space-y-4">
-            <div class="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                     <h2 class="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
                         <i data-lucide="flame" class="w-6 h-6 text-brand-500"></i> Monitor Forno & Cucina (KDS)
                     </h2>
-                    <p class="text-xs sm:text-sm text-slate-400">Comande attive in ordine cronologico. I bordi diventano rossi oltre i 15 minuti.</p>
+                    <p class="text-xs sm:text-sm text-slate-400">Smistamento automatico: <strong>Pizze/Calzoni/Panzerotti</strong> al Forno, <strong>Fritti/Tegamini</strong> in Cucina.</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Selettore Reparto KDS -->
+                    <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs font-extrabold">
+                        <button type="button" onclick="setKdsStation('all')" id="kds-station-all" class="kds-station-btn px-3 py-2 rounded-lg transition">Tutti</button>
+                        <button type="button" onclick="setKdsStation('forno')" id="kds-station-forno" class="kds-station-btn px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                            🔥 Forno <span id="kds-tab-forno-count" class="bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
+                        </button>
+                        <button type="button" onclick="setKdsStation('cucina')" id="kds-station-cucina" class="kds-station-btn px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                            🍟 Cucina <span id="kds-tab-cucina-count" class="bg-sky-400 text-slate-950 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
+                        </button>
+                    </div>
                     <select id="kds-filter" onchange="renderKDS()" class="bg-slate-800 border border-slate-700 text-white text-sm font-semibold rounded-xl px-3 py-2.5 outline-none">
-                        <option value="active">Solo Da Preparare / In Forno</option>
+                        <option value="active">Solo Da Preparare</option>
                         <option value="ready">Pronte da Servire</option>
                         <option value="all">Tutte le Attive</option>
                     </select>
@@ -1094,6 +1104,7 @@ function jsonResponse_(obj) {
         // --- 2. STATO GLOBALE DELL'APPLICAZIONE ---
         let state = {
             currentTab: 'sala',
+            kdsStation: 'all', // 'all' | 'forno' | 'cucina'
             selectedOrderId: 'T1',
             selectedCategory: 'Tutte',
             soundEnabled: true,
@@ -1530,12 +1541,21 @@ function jsonResponse_(obj) {
         }
 
         function updateHeaderBadges() {
-            const activeKds = state.kdsTickets.filter(t => t.status === 'preparing' || t.status === 'ready').length;
-            const kdsHeaderCount = document.getElementById('header-kds-count');
+            const activeForno = state.kdsTickets.filter(t => (t.status === 'preparing' || t.status === 'ready') && getTicketStation(t) === 'forno').length;
+            const activeCucina = state.kdsTickets.filter(t => (t.status === 'preparing' || t.status === 'ready') && getTicketStation(t) === 'cucina').length;
+            const activeKds = activeForno + activeCucina;
+
+            const fornoHeader = document.getElementById('header-kds-forno-count');
+            const cucinaHeader = document.getElementById('header-kds-cucina-count');
+            const tabForno = document.getElementById('kds-tab-forno-count');
+            const tabCucina = document.getElementById('kds-tab-cucina-count');
             const navKdsBadge = document.getElementById('nav-kds-badge');
             const navComandaBadge = document.getElementById('nav-comanda-badge');
 
-            if (kdsHeaderCount) kdsHeaderCount.textContent = activeKds;
+            if (fornoHeader) fornoHeader.textContent = activeForno;
+            if (cucinaHeader) cucinaHeader.textContent = activeCucina;
+            if (tabForno) tabForno.textContent = activeForno;
+            if (tabCucina) tabCucina.textContent = activeCucina;
             if (navKdsBadge) navKdsBadge.textContent = activeKds;
 
             const currentOrder = state.orders[state.selectedOrderId];
@@ -1543,6 +1563,36 @@ function jsonResponse_(obj) {
                 navComandaBadge.textContent = currentOrder.type === 'table' ? `T${currentOrder.number}` : 'ASP';
                 navComandaBadge.classList.remove('hidden');
             }
+        }
+
+        function openKdsStation(station) {
+            state.kdsStation = station;
+            switchTab('kds');
+        }
+
+        function setKdsStation(station) {
+            state.kdsStation = station;
+            renderKDS();
+        }
+
+        function getItemStation(item) {
+            const cat = (item.category || '').toLowerCase();
+            if (cat.includes('fritt') || cat.includes('tegamin') || cat.includes('antipast') || cat.includes('cucin')) {
+                return 'cucina';
+            }
+            if (cat.includes('bibit') || cat.includes('vin') || cat.includes('birr') || cat.includes('liquor') || cat.includes('gelat') || cat.includes('dolc')) {
+                return 'bar';
+            }
+            return 'forno';
+        }
+
+        function getTicketStation(ticket) {
+            if (ticket.station) return ticket.station;
+            if (Array.isArray(ticket.items) && ticket.items.length > 0) {
+                const firstStation = getItemStation(ticket.items[0]);
+                return firstStation === 'cucina' ? 'cucina' : 'forno';
+            }
+            return 'forno';
         }
 
         // --- 6. VISTA 1: SALA & ASPORTO ---
@@ -2139,69 +2189,84 @@ function jsonResponse_(obj) {
                     </div>
                 `;
             } else {
-                listEl.innerHTML = order.items.map(item => {
-                    const hasCustom = (item.dough && item.dough !== 'Impasto Normale') || item.extras.length > 0 || item.removals.length > 0 || item.notes;
-                    return `
-                        <div class="p-3 rounded-xl border ${item.sentToKitchen ? 'bg-slate-50 border-slate-200' : 'bg-amber-50/50 border-amber-300'} flex justify-between items-start gap-2">
-                            <div class="flex-1">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="font-extrabold text-slate-900 text-sm">${item.name}</span>
-                                    ${item.sentToKitchen 
-                                        ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Inviato</span>`
-                                        : `<span class="text-[10px] font-bold bg-brand-100 text-brand-800 px-1.5 py-0.5 rounded">Nuovo</span>`
-                                    }
-                                </div>
-                                ${hasCustom ? `
-                                    <div class="text-xs mt-1 space-y-0.5">
-                                        ${item.dough && item.dough !== 'Impasto Normale' ? `<div class="text-purple-700 font-bold">• ${item.dough}</div>` : ''}
-                                        ${item.extras.length ? `<div class="text-emerald-700 font-semibold">+ ${item.extras.join(', ')}</div>` : ''}
-                                        ${item.removals.length ? `<div class="text-red-600 font-semibold">- ${item.removals.join(', ')}</div>` : ''}
-                                        ${item.notes ? `<div class="text-slate-700 italic bg-white px-2 py-0.5 rounded border border-slate-200 inline-block mt-0.5">"${item.notes}"</div>` : ''}
-                                    </div>
-                                ` : ''}
-                                <div class="text-xs font-bold text-slate-500 mt-1">${formatEuro(item.unitPrice * item.qty)}</div>
+                listEl.innerHTML = order.items.map(item => `
+                    <div class="p-3 rounded-xl border ${item.sentToKitchen ? 'bg-slate-50 border-slate-200' : 'bg-amber-50/60 border-amber-300'} flex items-start justify-between gap-2">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-extrabold text-slate-900 text-sm">${item.name}</span>
+                                ${item.sentToKitchen
+                                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Inviato</span>`
+                                    : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">Nuovo</span>`
+                                }
                             </div>
-
-                            <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1">
-                                <button onclick="updateOrderItemQty('${item.uid}', -1)" class="w-7 h-7 rounded bg-slate-100 hover:bg-red-100 hover:text-red-700 font-bold text-sm">-</button>
-                                <span class="font-extrabold text-sm w-5 text-center">${item.qty}</span>
-                                <button onclick="updateOrderItemQty('${item.uid}', 1)" class="w-7 h-7 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 font-bold text-sm">+</button>
-                            </div>
+                            ${item.dough && item.dough !== 'Impasto Normale' ? `<p class="text-[11px] font-bold text-purple-800 mt-0.5">${item.dough}</p>` : ''}
+                            ${item.extras && item.extras.length ? `<p class="text-[11px] font-semibold text-emerald-700">+ ${item.extras.join(', ')}</p>` : ''}
+                            ${item.removals && item.removals.length ? `<p class="text-[11px] font-bold text-red-600">NO: ${item.removals.join(', ')}</p>` : ''}
+                            ${item.notes ? `<p class="text-[11px] text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded mt-1">📝 ${item.notes}</p>` : ''}
+                            <p class="text-xs font-bold text-slate-500 mt-1">${formatEuro(item.unitPrice)} cad.</p>
                         </div>
-                    `;
-                }).join('');
+                        <div class="flex flex-col items-end gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-1 py-0.5">
+                                <button type="button" onclick="updateOrderItemQty('${item.uid}', -1)" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-sm">-</button>
+                                <span class="font-extrabold text-xs w-5 text-center">${item.qty}</span>
+                                <button type="button" onclick="updateOrderItemQty('${item.uid}', 1)" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-sm">+</button>
+                            </div>
+                            <span class="font-extrabold text-sm text-slate-900">${formatEuro(item.unitPrice * item.qty)}</span>
+                        </div>
+                    </div>
+                `).join('');
             }
 
-            const totalQty = order.items.reduce((s, i) => s + i.qty, 0);
+            const totalItems = order.items.reduce((sum, i) => sum + i.qty, 0);
             const subtotal = calculateOrderTotal(order);
-            document.getElementById('comanda-total-items').textContent = totalQty;
-            document.getElementById('comanda-subtotal').textContent = formatEuro(subtotal);
+            const totalItemsEl = document.getElementById('comanda-total-items');
+            const subtotalEl = document.getElementById('comanda-subtotal');
+            if (totalItemsEl) totalItemsEl.textContent = totalItems;
+            if (subtotalEl) subtotalEl.textContent = formatEuro(subtotal);
             lucide.createIcons();
         }
 
-        // Invio al Forno / Cucina
+        // Invio al Forno / Cucina (smistato automaticamente per reparto)
         function sendOrderToKitchen() {
             const order = state.orders[state.selectedOrderId];
             if (!order) return;
 
             const unsentItems = order.items.filter(i => !i.sentToKitchen);
             if (unsentItems.length === 0) {
-                showToast('Nessun nuovo articolo da inviare al forno!', 'warning');
+                showToast('Nessun nuovo articolo da inviare al forno/cucina!', 'warning');
                 return;
             }
 
-            // Crea ticket KDS
-            const ticket = {
-                ticketId: 'KDS_' + Date.now(),
-                orderId: order.id,
-                targetLabel: order.type === 'table' ? `Tavolo ${order.number}` : `Asporto: ${order.customerName} (${order.pickupTime})`,
-                isTakeaway: order.type === 'takeaway',
-                sentAt: Date.now(),
-                status: 'preparing', // 'preparing' | 'ready' | 'served'
-                items: JSON.parse(JSON.stringify(unsentItems))
-            };
+            const fornoItems = unsentItems.filter(i => getItemStation(i) === 'forno');
+            const cucinaItems = unsentItems.filter(i => getItemStation(i) === 'cucina');
+            const now = Date.now();
+            const targetLabel = order.type === 'table' ? `Tavolo ${order.number}` : `Asporto: ${order.customerName} (${order.pickupTime})`;
 
-            state.kdsTickets.push(ticket);
+            if (fornoItems.length > 0) {
+                state.kdsTickets.push({
+                    ticketId: 'KDS_F_' + now,
+                    orderId: order.id,
+                    station: 'forno',
+                    targetLabel: targetLabel,
+                    isTakeaway: order.type === 'takeaway',
+                    sentAt: now,
+                    status: 'preparing',
+                    items: JSON.parse(JSON.stringify(fornoItems))
+                });
+            }
+
+            if (cucinaItems.length > 0) {
+                state.kdsTickets.push({
+                    ticketId: 'KDS_C_' + (now + 1),
+                    orderId: order.id,
+                    station: 'cucina',
+                    targetLabel: targetLabel,
+                    isTakeaway: order.type === 'takeaway',
+                    sentAt: now,
+                    status: 'preparing',
+                    items: JSON.parse(JSON.stringify(cucinaItems))
+                });
+            }
 
             // Segna gli articoli come inviati nell'ordine del tavolo
             order.items.forEach(i => { i.sentToKitchen = true; });
@@ -2210,26 +2275,43 @@ function jsonResponse_(obj) {
             saveState(true, 'SEND_KITCHEN');
             playNotificationSound('send');
             renderComandaSummary();
-            showToast(`Comanda inviata al Forno / Cucina (${unsentItems.length} righe)!`, 'success');
+
+            const sentParts = [];
+            if (fornoItems.length > 0) sentParts.push(`Forno (${fornoItems.length})`);
+            if (cucinaItems.length > 0) sentParts.push(`Cucina/Fritti (${cucinaItems.length})`);
+            showToast(sentParts.length ? `Inviato a: ${sentParts.join(' + ')}!` : `Ordine aggiornato!`, 'success');
         }
 
         // --- 8. VISTA 3: MONITOR FORNO / CUCINA (KDS) ---
         function renderKDS() {
             const grid = document.getElementById('kds-tickets-grid');
             const filter = document.getElementById('kds-filter')?.value || 'active';
+            const station = state.kdsStation || 'all';
+
+            // Evidenzia tab reparto attivo
+            document.querySelectorAll('.kds-station-btn').forEach(btn => {
+                btn.classList.remove('bg-brand-600', 'text-white', 'shadow');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-700');
+            });
+            const activeStationBtn = document.getElementById(`kds-station-${station}`);
+            if (activeStationBtn) {
+                activeStationBtn.classList.remove('text-slate-300', 'hover:bg-slate-700');
+                activeStationBtn.classList.add('bg-brand-600', 'text-white', 'shadow');
+            }
 
             const filteredTickets = state.kdsTickets.filter(t => {
-                if (filter === 'active') return t.status === 'preparing';
-                if (filter === 'ready') return t.status === 'ready';
-                return t.status !== 'served';
+                const matchStatus = filter === 'active' ? t.status === 'preparing' : (filter === 'ready' ? t.status === 'ready' : t.status !== 'served');
+                const matchStation = station === 'all' || getTicketStation(t) === station;
+                return matchStatus && matchStation;
             });
 
             if (filteredTickets.length === 0) {
+                const stationLabel = station === 'forno' ? 'al Forno' : (station === 'cucina' ? 'in Cucina (Fritti)' : 'in coda');
                 grid.innerHTML = `
                     <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-slate-200">
                         <i data-lucide="check-circle-2" class="w-12 h-12 text-emerald-500 mx-auto mb-3"></i>
-                        <h3 class="text-lg font-extrabold text-slate-900">Nessuna comanda in coda</h3>
-                        <p class="text-sm text-slate-500">Il forno e la cucina sono in pari con gli ordini.</p>
+                        <h3 class="text-lg font-extrabold text-slate-900">Nessuna comanda ${stationLabel}</h3>
+                        <p class="text-sm text-slate-500">Il reparto è in pari con gli ordini.</p>
                     </div>
                 `;
                 lucide.createIcons();
@@ -2237,13 +2319,15 @@ function jsonResponse_(obj) {
             }
 
             grid.innerHTML = filteredTickets.map(ticket => {
+                const ticketStation = getTicketStation(ticket);
+                const isCucina = ticketStation === 'cucina';
                 const elapsedMins = Math.floor((Date.now() - ticket.sentAt) / 60000);
                 const isUrgent = ticket.status === 'preparing' && elapsedMins >= 15;
                 const isWarning = ticket.status === 'preparing' && elapsedMins >= 8 && elapsedMins < 15;
 
-                let headerBg = 'bg-slate-900 text-white';
-                let cardBorder = 'border-slate-300';
-                let timerBadge = `<span class="bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg text-xs font-extrabold">${elapsedMins} min</span>`;
+                let headerBg = isCucina ? 'bg-sky-900 text-white' : 'bg-slate-900 text-white';
+                let cardBorder = isCucina ? 'border-sky-400' : 'border-slate-300';
+                let timerBadge = `<span class="bg-black/30 text-white px-2.5 py-1 rounded-lg text-xs font-extrabold">${elapsedMins} min</span>`;
 
                 if (ticket.status === 'ready') {
                     headerBg = 'bg-emerald-600 text-white';
@@ -2259,16 +2343,20 @@ function jsonResponse_(obj) {
                     timerBadge = `<span class="bg-slate-900 text-amber-400 px-2.5 py-1 rounded-lg text-xs font-extrabold">${elapsedMins} min</span>`;
                 }
 
+                const stationBadge = isCucina
+                    ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-sky-400 text-slate-950 text-[10px] font-extrabold uppercase">🍟 CUCINA</span>`
+                    : `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase">🔥 FORNO</span>`;
+
                 return `
                     <div class="bg-white rounded-2xl shadow-md border-2 ${cardBorder} flex flex-col justify-between overflow-hidden">
                         <div>
                             <!-- Intestazione Ticket -->
                             <div class="p-3.5 ${headerBg} flex items-center justify-between">
                                 <div>
-                                    <span class="text-[10px] uppercase font-bold opacity-80 block">
-                                        ${ticket.isTakeaway ? '🛍️ ASPORTO' : '🍽️ SALA'} • Ore ${new Date(ticket.sentAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                    <span class="text-[10px] uppercase font-bold opacity-90 block">
+                                        ${stationBadge}${ticket.isTakeaway ? '🛍️ ASPORTO' : '🍽️ SALA'} • Ore ${new Date(ticket.sentAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                                     </span>
-                                    <h4 class="font-extrabold text-lg leading-tight">${ticket.targetLabel}</h4>
+                                    <h4 class="font-extrabold text-lg leading-tight mt-0.5">${ticket.targetLabel}</h4>
                                 </div>
                                 ${timerBadge}
                             </div>
@@ -2278,7 +2366,7 @@ function jsonResponse_(obj) {
                                 ${ticket.items.map(item => `
                                     <div class="py-2.5 first:pt-0 last:pb-0">
                                         <div class="flex items-start gap-2.5">
-                                            <span class="bg-slate-900 text-white font-extrabold text-sm w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
+                                            <span class="${isCucina ? 'bg-sky-700' : 'bg-slate-900'} text-white font-extrabold text-sm w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
                                                 ${item.qty}x
                                             </span>
                                             <div class="flex-1">
@@ -2306,7 +2394,7 @@ function jsonResponse_(obj) {
                             </div>
                         </div>
 
-                        <!-- Azioni Stato Forno -->
+                        <!-- Azioni Stato Forno / Cucina -->
                         <div class="p-3 bg-slate-50 border-t border-slate-200 space-y-2">
                             ${ticket.status === 'preparing' ? `
                                 <button onclick="advanceKdsTicket('${ticket.ticketId}', 'ready')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
