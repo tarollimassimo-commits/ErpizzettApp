@@ -1,0 +1,3239 @@
+<title>ErPizzettapp-Gestionale - Gestione Comande Pizzeria</title>
+    <!-- Impostazioni PWA / Icona App per Smartphone (Android & iOS) -->
+    <meta name="theme-color" content="#ea580c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ErPizzettapp">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js per avvisi sonori forno/cucina -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- PDF.js per estrazione testo dal menu PDF lato client -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                            900: '#7c2d12',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ottimizzazioni per ambienti touch e scroll fluido */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input, textarea, select {
+            user-select: text;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #ef4444; }
+            50% { border-color: #fca5a5; }
+        }
+        .animate-urgent {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER / TOP BAR ==================== -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
+            <!-- Brand & Titolo -->
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 p-2 rounded-xl shadow-md">
+                    <i data-lucide="flame" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight leading-none flex items-center gap-2">
+                        ErPizzettapp-Gestionale <span class="text-xs font-semibold bg-brand-600/30 text-brand-100 px-2 py-0.5 rounded-full border border-brand-500/40">INTERNO</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block" id="live-clock">Caricamento orario...</p>
+                </div>
+            </div>
+
+            <!-- Controlli Rapidi Header -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Badge Stato Sincronizzazione Live -->
+                <div id="sync-status-badge" onclick="switchTab('sync')" class="cursor-pointer flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition" title="Clicca per configurare la sincronizzazione Google Sheet">
+                    <span id="sync-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                    <div class="flex flex-col text-left leading-tight">
+                        <span id="sync-status-text" class="text-slate-200 font-bold">Solo Locale</span>
+                        <span id="sync-last-time" class="text-[10px] text-slate-400 hidden sm:inline">Cache offline</span>
+                    </div>
+                </div>
+
+                <!-- Pulsante Sincronizza Ora -->
+                <button id="sync-now-btn" onclick="manualSyncNow()" title="Sincronizza ora con Google Sheet" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+                    <i data-lucide="refresh-cw" class="w-5 h-5" id="sync-now-icon"></i>
+                </button>
+
+                <!-- Badge Comande Attive Forno -->
+                <button onclick="switchTab('kds')" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" id="kds-indicator-dot"></span>
+                    <span>Forno: <strong id="header-kds-count" class="text-amber-400">0</strong></span>
+                </button>
+
+                <!-- Toggle Audio Notifiche -->
+                <button id="sound-toggle-btn" onclick="toggleSound()" title="Attiva/Disattiva suoni forno" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+                    <i data-lucide="volume-2" class="w-5 h-5" id="sound-icon"></i>
+                </button>
+
+                <!-- Menu Azioni Rapide / Demo -->
+                <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition" title="Gestione Dati & Demo">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra di Navigazione Principale (Responsive Tabs) -->
+        <nav class="bg-slate-800 border-t border-slate-700/80 overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-2 sm:px-6 flex items-center justify-between sm:justify-start gap-1 sm:gap-2 py-1.5">
+                <button onclick="switchTab('sala')" id="nav-sala" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    <span>Sala & Asporto</span>
+                </button>
+                <button onclick="switchTab('comanda')" id="nav-comanda" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="clipboard-edit" class="w-4 h-4"></i>
+                    <span>Comanda</span>
+                    <span id="nav-comanda-badge" class="hidden bg-brand-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">T1</span>
+                </button>
+                <button onclick="switchTab('kds')" id="nav-kds" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="flame" class="w-4 h-4"></i>
+                    <span>Forno / Cucina (KDS)</span>
+                    <span id="nav-kds-badge" class="bg-amber-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('cassa')" id="nav-cassa" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="euro" class="w-4 h-4"></i>
+                    <span>Cassa & Incassi</span>
+                </button>
+                <button onclick="switchTab('menu')" id="nav-menu" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Gestione Menu</span>
+                </button>
+                <button onclick="switchTab('sync')" id="nav-sync" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i data-lucide="cloud" class="w-4 h-4"></i>
+                    <span>Impostazioni Sync</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6">
+
+        <!-- 1. VISTA SALA & ASPORTO -->
+        <section id="view-sala" class="view-section space-y-6">
+            <!-- Riepilogo Stato & Legenda -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Mappa Sala & Banco Asporto</h2>
+                    <p class="text-sm text-slate-500">Seleziona un tavolo o crea un ordine d'asporto per iniziare</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                    <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Libero
+                    </span>
+                    <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> In Attesa / Forno
+                    </span>
+                    <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Pronta / Servito
+                    </span>
+                </div>
+            </div>
+
+            <!-- Griglia Tavoli (1-12) -->
+            <div>
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+                    <i data-lucide="utensils" class="w-4 h-4"></i> <span id="tables-section-title">Tavoli in Sala (1 - 12)</span>
+                </h3>
+                <div id="tables-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+                    <!-- Popolato dinamicamente via JS -->
+                </div>
+            </div>
+
+            <!-- Sezione Asporto & Banco -->
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-600"></i> Ordini Asporto & Banco
+                        </h3>
+                        <p class="text-xs text-slate-500">Gestione ritiri al banco con orario e nominativo</p>
+                    </div>
+                    <button onclick="openNewTakeawayModal()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-bold px-4 py-3 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        <span>Nuovo Asporto</span>
+                    </button>
+                </div>
+
+                <div id="takeaway-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- Popolato dinamicamente via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. VISTA PRESA COMANDA (CAMERIERE) -->
+        <section id="view-comanda" class="view-section hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+                
+                <!-- Colonna Sinistra: Selezione Prodotti & Categorie (7 col) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <!-- Barra Selezione Tavolo Attivo & Ricerca -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <label for="active-order-select" class="text-xs font-bold uppercase text-slate-500">Tavolo/Asporto:</label>
+                            <select id="active-order-select" onchange="selectOrderFromDropdown(this.value)" class="bg-slate-100 border border-slate-300 text-slate-900 font-bold text-sm rounded-xl px-3 py-2 focus:ring-2 focus:ring-brand-500 outline-none flex-1">
+                                <!-- Popolato dinamicamente -->
+                            </select>
+                        </div>
+                        <div class="relative flex-1 sm:max-w-xs">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="menu-search-input" oninput="renderComandaMenu()" placeholder="Cerca pizza o piatto..." class="w-full pl-9 pr-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Filtro Categorie -->
+                    <div id="category-tabs" class="flex gap-2 overflow-x-auto pb-1">
+                        <!-- Popolato dinamicamente -->
+                    </div>
+
+                    <!-- Griglia Prodotti del Menu -->
+                    <div id="comanda-products-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[62vh] overflow-y-auto pr-1">
+                        <!-- Popolato dinamicamente -->
+                    </div>
+                </div>
+
+                <!-- Colonna Destra: Riepilogo Comanda Corrente (5 col) -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 flex flex-col h-full lg:sticky lg:top-32">
+                        <!-- Intestazione Comanda -->
+                        <div class="p-4 border-b border-slate-200 bg-slate-50 rounded-t-2xl flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-brand-600" id="comanda-target-type">TAVOLO SALA</span>
+                                <h3 class="text-xl font-extrabold text-slate-900" id="comanda-target-title">Tavolo 1</h3>
+                            </div>
+                            <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                                <i data-lucide="users" class="w-4 h-4 text-slate-500"></i>
+                                <span class="text-xs font-semibold text-slate-600">Coperti:</span>
+                                <button onclick="changeCovers(-1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+                                <span id="comanda-covers" class="font-extrabold text-sm w-5 text-center">2</span>
+                                <button onclick="changeCovers(1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Lista Articoli nella Comanda -->
+                        <div id="comanda-items-list" class="p-4 flex-1 space-y-3 max-h-[45vh] overflow-y-auto">
+                            <!-- Popolato dinamicamente -->
+                        </div>
+
+                        <!-- Footer Totale & Invio al Forno -->
+                        <div class="p-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl space-y-3">
+                            <div class="flex items-center justify-between text-sm text-slate-600">
+                                <span>Articoli totali:</span>
+                                <span id="comanda-total-items" class="font-bold text-slate-900">0</span>
+                            </div>
+                            <div class="flex items-center justify-between text-lg font-extrabold text-slate-900">
+                                <span>Totale Parziale:</span>
+                                <span id="comanda-subtotal" class="text-brand-600 text-2xl">€ 0,00</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 pt-1">
+                                <button onclick="switchTab('cassa')" class="py-3 px-4 rounded-xl border-2 border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="receipt" class="w-4 h-4"></i> Vai al Conto
+                                </button>
+                                <button onclick="sendOrderToKitchen()" id="send-kitchen-btn" class="py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-1.5">
+                                    <i data-lucide="flame" class="w-4 h-4"></i> Invia al Forno
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 3. VISTA FORNO / CUCINA (KDS) -->
+        <section id="view-kds" class="view-section hidden space-y-4">
+            <div class="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
+                        <i data-lucide="flame" class="w-6 h-6 text-brand-500"></i> Monitor Forno & Cucina (KDS)
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Comande attive in ordine cronologico. I bordi diventano rossi oltre i 15 minuti.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="kds-filter" onchange="renderKDS()" class="bg-slate-800 border border-slate-700 text-white text-sm font-semibold rounded-xl px-3 py-2.5 outline-none">
+                        <option value="active">Solo Da Preparare / In Forno</option>
+                        <option value="ready">Pronte da Servire</option>
+                        <option value="all">Tutte le Attive</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Griglia Ticket Comande KDS -->
+            <div id="kds-tickets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Popolato dinamicamente -->
+            </div>
+        </section>
+
+        <!-- 4. VISTA CASSA & INCASSI -->
+        <section id="view-cassa" class="view-section hidden space-y-6">
+            <!-- KPI Incassi Serata -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold uppercase text-slate-400">Incasso Serata</span>
+                    <p class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1" id="kpi-total-revenue">€ 0,00</p>
+                    <p class="text-[11px] text-slate-500 mt-1" id="kpi-methods-breakdown">Contanti: € 0,00 • POS: € 0,00</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold uppercase text-slate-400">Conti Chiusi</span>
+                    <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-closed-orders">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold uppercase text-slate-400">Tavoli da Incassare</span>
+                    <p class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1" id="kpi-open-tables">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold uppercase text-slate-400">Da Incassare (Stima)</span>
+                    <p class="text-2xl sm:text-3xl font-extrabold text-brand-600 mt-1" id="kpi-pending-revenue">€ 0,00</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Lista Tavoli/Asporti Aperti da Saldare (5 col) -->
+                <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <h3 class="text-lg font-extrabold text-slate-900">Tavoli & Asporti Aperti</h3>
+                    <div id="cassa-open-list" class="space-y-2.5">
+                        <!-- Popolato dinamicamente -->
+                    </div>
+                </div>
+
+                <!-- Dettaglio Conto & Chiusura Pagamento (7 col) -->
+                <div class="lg:col-span-7 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm" id="cassa-checkout-panel">
+                    <!-- Popolato dinamicamente -->
+                </div>
+            </div>
+
+            <!-- Storico Pagamenti della Serata -->
+            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="text-lg font-extrabold text-slate-900 mb-3">Storico Conti Saldati (Serata Corrente)</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                                <th class="py-2.5 px-3">Ora</th>
+                                <th class="py-2.5 px-3">Tavolo / Cliente</th>
+                                <th class="py-2.5 px-3">Metodo</th>
+                                <th class="py-2.5 px-3">Sconto</th>
+                                <th class="py-2.5 px-3 text-right">Totale Incassato</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cassa-history-table" class="divide-y divide-slate-100">
+                            <!-- Popolato dinamicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. VISTA GESTIONE MENU -->
+        <section id="view-menu" class="view-section hidden space-y-6">
+            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Gestione Listino & Disponibilità</h2>
+                    <p class="text-sm text-slate-500">Aggiungi nuovi piatti, modifica i prezzi, importa da PDF o segna come "Esaurito" in tempo reale</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openPdfImportModal()" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold px-4 py-3 rounded-xl shadow-sm flex items-center justify-center gap-2 transition text-sm">
+                        <i data-lucide="file-up" class="w-4 h-4 text-brand-400"></i>
+                        <span>Importa da PDF</span>
+                    </button>
+                    <button onclick="openMenuModal()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-bold px-5 py-3 rounded-xl shadow-sm flex items-center justify-center gap-2 transition text-sm">
+                        <i data-lucide="plus" class="w-5 h-5"></i>
+                        <span>Aggiungi Piatto / Pizza</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista Prodotti Modificabili -->
+            <div id="manage-menu-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Popolato dinamicamente -->
+            </div>
+        </section>
+
+        <!-- 6. VISTA IMPOSTAZIONI SYNC & COLLEGAMENTO GOOGLE APPS SCRIPT -->
+        <section id="view-sync" class="view-section hidden space-y-6">
+            <!-- Intestazione -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-0.5 rounded-full">MULTI-DISPOSITIVO</span>
+                        <span class="text-xs font-bold text-slate-400" id="sync-device-badge">Postazione: Tablet Principale</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Sincronizzazione Google Sheets</h2>
+                    <p class="text-sm text-slate-500">Collega sala, forno e cassa in tempo reale usando un Foglio Google condiviso come collettore.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="testAppsScriptConnection()" id="test-conn-btn" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold px-4 py-3 rounded-xl shadow-sm flex items-center gap-2 text-sm transition">
+                        <i data-lucide="wifi" class="w-4 h-4"></i>
+                        <span>Testa Connessione</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Form Configurazione Connessione & Locale -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="link" class="w-5 h-5 text-brand-600"></i> Parametri Web App Google Apps Script
+                    </h3>
+
+                    <div>
+                        <label for="sync-script-url" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">URL Web App Google Apps Script *</label>
+                        <input type="url" id="sync-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        <p class="text-xs text-slate-400 mt-1">Lascia vuoto per lavorare in modalità <strong>Solo Locale</strong> su questo dispositivo.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="sync-station-name" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Nome Postazione</label>
+                            <input type="text" id="sync-station-name" placeholder="Es. Tablet Sala 1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="sync-interval-select" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Intervallo Aggiornamento</label>
+                            <select id="sync-interval-select" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="3000">Ogni 3 secondi (Veloce)</option>
+                                <option value="5000">Ogni 5 secondi (Consigliato)</option>
+                                <option value="10000">Ogni 10 secondi (Risparmio)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sync-table-count" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Numero Tavoli Sala</label>
+                            <input type="number" min="4" max="40" id="sync-table-count" value="12" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Toggle Sync Automatica -->
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+                        <div>
+                            <p class="font-extrabold text-slate-900 text-sm">Attiva sincronizzazione automatica</p>
+                            <p class="text-xs text-slate-500">Scarica automaticamente le comande inviate dagli altri dispositivi e invia le modifiche locali.</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="sync-auto-toggle" class="sr-only peer">
+                            <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+
+                    <!-- Feedback test connessione -->
+                    <div id="sync-test-feedback" class="hidden p-3.5 rounded-xl text-xs font-bold border"></div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <button onclick="saveSyncSettings()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i> Salva Impostazioni Sync
+                        </button>
+                        <button onclick="pushFullStateToCloud()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-3 rounded-xl text-xs sm:text-sm transition flex items-center gap-2" title="Forza l'invio dei dati di questo dispositivo al Google Sheet">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i> Invia Tutto al Foglio Ora
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stato Attuale & Diagnostica -->
+                <div class="lg:col-span-5 bg-slate-900 text-white p-5 sm:p-6 rounded-2xl shadow-md flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <h3 class="text-lg font-extrabold flex items-center gap-2">
+                            <i data-lucide="activity" class="w-5 h-5 text-emerald-400"></i> Diagnostica Sincronizzazione
+                        </h3>
+                        <div class="bg-slate-800/90 p-3.5 rounded-xl border border-slate-700 space-y-2 text-xs">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Modalità Operativa:</span>
+                                <span id="diag-mode" class="font-bold text-slate-200">Solo Locale</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Ultimo Sync Riuscito:</span>
+                                <span id="diag-last-sync" class="font-bold text-emerald-400">Mai</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Coda Invii Pendenti:</span>
+                                <span id="diag-pending-queue" class="font-bold text-amber-400">0</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Cache Locale (Backup):</span>
+                                <span class="font-bold text-emerald-400">Attiva (localStorage)</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Anche se il Wi-Fi in pizzeria dovesse cadere temporaneamente, <strong>PizzaFlow POS</strong> continua a funzionare sulla memoria locale e riallinea i dati appena torna la connessione.
+                        </p>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800">
+                        <button onclick="toggleAppsScriptGuide()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                            <i data-lucide="file-code-2" class="w-4 h-4"></i>
+                            <span id="guide-toggle-label">Mostra Guida & Codice Google Apps Script</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Riquadro Espandibile: Guida Rapida & Codice Google Apps Script -->
+            <div id="apps-script-guide-box" class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Guida Rapida & Codice Google Apps Script (Code.gs)</h3>
+                        <p class="text-xs text-slate-500">Segui questi 4 passaggi per trasformare un normale Foglio Google nel server della pizzeria.</p>
+                    </div>
+                    <button onclick="copyAppsScriptCode()" class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Copia Codice Apps Script</span>
+                    </button>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-5">
+                    <!-- Passaggi in italiano -->
+                    <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <li class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <span class="inline-block bg-brand-600 text-white font-extrabold px-2 py-0.5 rounded-md">1. Crea il Foglio</span>
+                            <p class="font-bold text-slate-900 mt-1">Apri Google Drive / Fogli</p>
+                            <p class="text-slate-600">Crea un nuovo Foglio Google vuoto chiamato ad esempio <em>"Gestione Pizzeria"</em>.</p>
+                        </li>
+                        <li class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <span class="inline-block bg-brand-600 text-white font-extrabold px-2 py-0.5 rounded-md">2. Apri Apps Script</span>
+                            <p class="font-bold text-slate-900 mt-1">Estensioni → Apps Script</p>
+                            <p class="text-slate-600">Cancella il codice presente in <code>Code.gs</code>, incolla lo script qui sotto e salva (icona floppy).</p>
+                        </li>
+                        <li class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <span class="inline-block bg-brand-600 text-white font-extrabold px-2 py-0.5 rounded-md">3. Pubblica Web App</span>
+                            <p class="font-bold text-slate-900 mt-1">Esegui deployment → Nuovo</p>
+                            <p class="text-slate-600">Tipo: <strong>App Web</strong>. Esegui come: <strong>Me</strong>. Chi ha accesso: <strong>Chiunque</strong>.</p>
+                        </li>
+                        <li class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <span class="inline-block bg-brand-600 text-white font-extrabold px-2 py-0.5 rounded-md">4. Collega i Tablet</span>
+                            <p class="font-bold text-slate-900 mt-1">Copia l'URL .../exec</p>
+                            <p class="text-slate-600">Incolla l'URL qui sopra su ogni tablet/PC della pizzeria e attiva la sincronizzazione.</p>
+                        </li>
+                    </ol>
+
+                    <!-- Blocco Codice Code.gs -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-extrabold uppercase text-slate-500">Codice completo da incollare in Code.gs (crea automaticamente i fogli Ordini_Attivi, Storico_Incassi e Menu)</span>
+                        </div>
+                        <textarea id="apps-script-code-area" readonly rows="14" class="w-full p-4 bg-slate-900 text-emerald-300 font-mono text-xs rounded-2xl border border-slate-700 leading-relaxed focus:outline-none"></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODALE PERSONALIZZAZIONE PRODOTTO ==================== -->
+    <div id="customizer-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <!-- Header Modale -->
+            <div class="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-bold uppercase text-brand-400" id="cust-modal-category">PIZZE CLASSICHE</span>
+                    <h3 class="text-xl font-extrabold" id="cust-modal-title">Margherita</h3>
+                </div>
+                <button onclick="closeCustomizerModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Corpo Scrollabile -->
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- Selezione Impasto (visibile solo per Pizze) -->
+                <div id="cust-dough-section">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">1. Scelta Impasto</label>
+                    <div class="grid grid-cols-2 gap-2" id="cust-dough-options">
+                        <!-- Popolato via JS -->
+                    </div>
+                </div>
+
+                <!-- Aggiunte Extra -->
+                <div id="cust-extras-section">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">2. Aggiunte Extra (+)</label>
+                    <div class="grid grid-cols-2 gap-2" id="cust-extras-options">
+                        <!-- Popolato via JS -->
+                    </div>
+                    <div class="mt-2.5 flex gap-2">
+                        <input type="text" id="cust-custom-extra-input" placeholder="Altra aggiunta (es. Friarielli)" class="flex-1 px-3 py-2 bg-slate-100 border border-slate-300 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <input type="number" id="cust-custom-extra-price" step="0.50" min="0" value="2.00" class="w-20 px-2.5 py-2 bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-right focus:bg-white outline-none" title="Prezzo aggiunta (€)">
+                        <button type="button" onclick="addCustomExtraFromInput()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap">+ Aggiungi</button>
+                    </div>
+                </div>
+
+                <!-- Rimozioni / Allergie Rapide -->
+                <div id="cust-removals-section">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">3. Senza / Rimozioni (-)</label>
+                    <div class="flex flex-wrap gap-2" id="cust-removals-options">
+                        <!-- Popolato via JS -->
+                    </div>
+                    <div class="mt-2.5 flex gap-2">
+                        <input type="text" id="cust-custom-removal-input" placeholder="Togli ingrediente (es. Senza Funghi)" class="flex-1 px-3 py-2 bg-slate-100 border border-slate-300 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-red-500 outline-none">
+                        <button type="button" onclick="addCustomRemovalFromInput()" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs whitespace-nowrap">- Togli</button>
+                    </div>
+                </div>
+
+                <!-- Note Libere -->
+                <div>
+                    <label for="cust-notes-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">4. Note per il Forno / Cucina</label>
+                    <input type="text" id="cust-notes-input" placeholder="Es. Ben cotta, tagliata a 8 spicchi, servire insieme..." class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Footer Modale -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 bg-white border border-slate-300 rounded-xl px-2 py-1">
+                    <button onclick="changeCustQty(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-lg">-</button>
+                    <span id="cust-qty" class="font-extrabold text-base w-6 text-center">1</span>
+                    <button onclick="changeCustQty(1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-lg">+</button>
+                </div>
+                <button onclick="confirmAddCustomizedItem()" class="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <span>Aggiungi alla Comanda</span>
+                    <span id="cust-total-price" class="bg-black/20 px-2 py-0.5 rounded-lg">€ 0,00</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE NUOVO ASPORTO ==================== -->
+    <div id="takeaway-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-600"></i> Nuovo Asporto
+                </h3>
+                <button onclick="closeTakeawayModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label for="ta-name" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Nome Cliente *</label>
+                    <input type="text" id="ta-name" placeholder="Es. Rossi Marco" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="ta-time" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Orario Ritiro</label>
+                        <input type="time" id="ta-time" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="ta-phone" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Telefono</label>
+                        <input type="tel" id="ta-phone" placeholder="Opzionale" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeTakeawayModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-sm hover:bg-slate-100">Annulla</button>
+                <button onclick="createTakeawayOrder()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-sm shadow transition">Crea Ordine</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE AGGIUNGI / MODIFICA PRODOTTO MENU ==================== -->
+    <div id="menu-item-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-slate-900" id="menu-modal-heading">Nuovo Prodotto</h3>
+                <button onclick="closeMenuModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <input type="hidden" id="edit-menu-id">
+            <div class="space-y-3">
+                <div>
+                    <label for="menu-item-name" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Nome Piatto / Pizza *</label>
+                    <input type="text" id="menu-item-name" placeholder="Es. Boscaiola" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="menu-item-cat" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Categoria</label>
+                        <select id="menu-item-cat" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <option value="Pizze">Pizze</option>
+                            <option value="Calzoni">Calzoni</option>
+                            <option value="Panzerotti al forno">Panzerotti al forno</option>
+                            <option value="Fritti">Fritti</option>
+                            <option value="Tegamini">Tegamini</option>
+                            <option value="Bibite">Bibite</option>
+                            <option value="Vino">Vino</option>
+                            <option value="Birre">Birre</option>
+                            <option value="Liquori">Liquori</option>
+                            <option value="Gelati & Dolci">Gelati & Dolci</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="menu-item-price" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Prezzo (€) *</label>
+                        <input type="number" step="0.50" min="0" id="menu-item-price" placeholder="8.50" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label for="menu-item-desc" class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Ingredienti / Descrizione</label>
+                    <textarea id="menu-item-desc" rows="2" placeholder="Es. Fior di latte, funghi champignon, salsiccia..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeMenuModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-sm hover:bg-slate-100">Annulla</button>
+                <button onclick="saveMenuItem()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-sm shadow transition">Salva Prodotto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE IMPORTA MENU DA PDF ==================== -->
+    <div id="pdf-import-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Header -->
+            <div class="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-brand-600 p-2 rounded-xl">
+                        <i data-lucide="file-text" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-extrabold leading-tight">Importa Menu da PDF</h3>
+                        <p class="text-xs text-slate-400">Lettura locale nel browser (nessun file inviato a server esterni)</p>
+                    </div>
+                </div>
+                <button onclick="closePdfImportModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Corpo -->
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- Area Upload -->
+                <div class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 rounded-2xl p-5 text-center transition">
+                    <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" onchange="handlePdfFileSelected(event)" class="hidden">
+                    <label for="pdf-file-input" class="cursor-pointer flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center">
+                            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                        </div>
+                        <span class="font-extrabold text-slate-900 text-sm sm:text-base">Clicca per selezionare il file PDF del menu</span>
+                        <span class="text-xs text-slate-500">Supporta PDF con testo selezionabile (Word, Canva, InDesign, ecc.)</span>
+                    </label>
+                </div>
+
+                <!-- Stato lettura -->
+                <div id="pdf-import-status" class="hidden p-3.5 rounded-xl text-xs font-bold border"></div>
+
+                <!-- Tabella Anteprima Modificabile -->
+                <div id="pdf-preview-wrapper" class="hidden space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100 p-3 rounded-xl">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold text-slate-700" id="pdf-parsed-count">0 piatti trovati</span>
+                            <button type="button" onclick="toggleSelectAllPdfItems(true)" class="text-[11px] font-bold text-brand-600 hover:underline">Seleziona tutti</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="toggleSelectAllPdfItems(false)" class="text-[11px] font-bold text-slate-500 hover:underline">Nessuno</button>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
+                                <input type="radio" name="pdf-import-mode" value="append" checked class="accent-brand-600">
+                                <span>Aggiungi al menu</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1.5 rounded-lg border border-slate-300">
+                                <input type="radio" name="pdf-import-mode" value="replace" class="accent-red-600">
+                                <span class="text-red-700">Sostituisci menu</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="p-2.5 text-center w-10">✓</th>
+                                    <th class="p-2.5 min-w-[140px]">Nome Piatto</th>
+                                    <th class="p-2.5 min-w-[130px]">Categoria</th>
+                                    <th class="p-2.5 w-24">Prezzo (€)</th>
+                                    <th class="p-2.5 min-w-[160px]">Ingredienti / Note</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pdf-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button onclick="closePdfImportModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-sm hover:bg-slate-100">Annulla</button>
+                <button onclick="confirmPdfImport()" id="pdf-confirm-btn" disabled class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow transition flex items-center gap-2">
+                    <i data-lucide="check" class="w-4 h-4"></i> Importa Selezionati
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALE IMPOSTAZIONI & DATI DEMO ==================== -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-slate-900">Gestione Dati & Demo</h3>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600">
+                Tutti gli ordini e le modifiche al menu vengono salvati automaticamente nel browser. Usa i pulsanti qui sotto per simulare una serata di lavoro o azzerare la cassa.
+            </p>
+            <div class="space-y-2.5 pt-2">
+                <button onclick="loadDemoData()" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i> Carica Dati Demo (Tavoli & Forno Attivi)
+                </button>
+                <button onclick="resetNightData()" class="w-full py-3 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-sm flex items-center justify-center gap-2 transition">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Serata (Svuota Tavoli e Incassi)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+    <script>
+        // --- 1. CONFIGURAZIONE E DATI PREDEFINITI ---
+        const STORAGE_KEY = 'erpizzettapp_pos_v2';
+
+        const DEFAULT_MENU = [
+            // Fritti
+            { id: 'fr1', name: 'Patatine con 2 salse', category: 'Fritti', price: 3.50, desc: 'Porzione di patatine fritte con 2 salse', available: true },
+            { id: 'fr2', name: 'Bustine di salse (3 pz.)', category: 'Fritti', price: 1.00, desc: 'Confezione da 3 bustine', available: true },
+            { id: 'fr3', name: 'Arancino 100 gr. (1 pz.)', category: 'Fritti', price: 1.50, desc: 'Ragù o bianco', available: true },
+            { id: 'fr4', name: 'Mini Crocchè (5 pz.)', category: 'Fritti', price: 3.50, desc: 'Crocchette di patate', available: true },
+            { id: 'fr5', name: 'Filetti di pollo speziati (4 pz.)', category: 'Fritti', price: 4.00, desc: 'Croccanti e speziati', available: true },
+            { id: 'fr6', name: 'Triangoli speck e patate (3 pz.)', category: 'Fritti', price: 5.00, desc: 'Con speck e patate', available: true },
+            { id: 'fr7', name: 'Supplì alla romana (3 pz.)', category: 'Fritti', price: 5.00, desc: 'Riso al ragù filante', available: true },
+            { id: 'fr8', name: 'Tris frittatine', category: 'Fritti', price: 5.00, desc: 'Amatriciana, carbonara, cacio e pepe', available: true },
+
+            // Tegamini
+            { id: 'tg1', name: 'Caciocavallo al forno', category: 'Tegamini', price: 7.50, desc: 'Cotto al forno nel tegamino', available: true },
+            { id: 'tg2', name: 'Caciocavallo al forno con salsiccia fresca', category: 'Tegamini', price: 8.50, desc: 'Caciocavallo e salsiccia fresca', available: true },
+            { id: 'tg3', name: 'Caciocavallo al forno con tonno, cipolla e capperi', category: 'Tegamini', price: 9.50, desc: 'Caciocavallo, tonno, cipolla, capperi', available: true },
+
+            // Panzerotti al forno
+            { id: 'pz1', name: 'Panzerotto Numero 1', category: 'Panzerotti al forno', price: 2.50, desc: 'Pomodoro, fior di latte', available: true },
+            { id: 'pz2', name: 'Panzerotto Numero 2', category: 'Panzerotti al forno', price: 3.00, desc: 'Pomodoro, fior di latte, prosciutto cotto', available: true },
+            { id: 'pz3', name: 'Panzerotto Numero 3', category: 'Panzerotti al forno', price: 3.50, desc: 'Pomodoro, fior di latte, salsiccia piccante, olive', available: true },
+
+            // Calzoni
+            { id: 'cz1', name: 'Calzone Speciale 1', category: 'Calzoni', price: 9.50, desc: 'Pomodoro, fior di latte, prosciutto cotto, grana', available: true },
+            { id: 'cz2', name: 'Calzone Speciale 2', category: 'Calzoni', price: 9.50, desc: 'Fior di latte, pomodoro, olive, pecorino, origano', available: true },
+            { id: 'cz3', name: 'Calzone Speciale 3', category: 'Calzoni', price: 9.50, desc: 'Fior di latte, caciocavallo, tonno', available: true },
+
+            // Pizze
+            { id: 'p1', name: 'Spianata', category: 'Pizze', price: 4.00, desc: 'Sale, olio, origano', available: true },
+            { id: 'p2', name: 'Mikado di Pizza', category: 'Pizze', price: 5.00, desc: 'Sale, olio, origano, pepe, pecorino', available: true },
+            { id: 'p3', name: 'Marinara', category: 'Pizze', price: 5.00, desc: 'Pomodoro, olio, aglio, origano', available: true },
+            { id: 'p4', name: 'Margherita', category: 'Pizze', price: 6.00, desc: 'Pomodoro, fior di latte', available: true },
+            { id: 'p5', name: 'Diavola', category: 'Pizze', price: 7.50, desc: 'Pomodoro, fior di latte, salsiccia piccante', available: true },
+            { id: 'p6', name: 'Amatriciana', category: 'Pizze', price: 8.00, desc: 'Pomodoro, guanciale, pecorino, pepe', available: true },
+            { id: 'p7', name: 'Cacio e Pepe', category: 'Pizze', price: 8.00, desc: 'Fior di latte, pecorino, pepe', available: true },
+            { id: 'p8', name: 'Bufala', category: 'Pizze', price: 8.00, desc: 'Pomodoro, mozzarella di bufala', available: true },
+            { id: 'p9', name: 'Vegetariana', category: 'Pizze', price: 9.50, desc: 'Fior di latte, melanzane, zucchine, peperoni, olio, sale, origano', available: true },
+            { id: 'p10', name: '4 Formaggi', category: 'Pizze', price: 9.50, desc: 'Fior di latte, gorgonzola, caciocavallo, pecorino, grana', available: true },
+            { id: 'p11', name: 'Parmigiana', category: 'Pizze', price: 9.50, desc: 'Pomodoro, melanzane, fior di latte, grana, olio, origano', available: true },
+            { id: 'p12', name: 'Luigi', category: 'Pizze', price: 10.00, desc: 'Pomodoro, bocconcini fior di latte, gorgonzola, wurstel, patatine', available: true },
+            { id: 'p13', name: 'Michele', category: 'Pizze', price: 10.00, desc: 'Pomodoro, fior di latte, salsiccia fresca, olive, peperoncino macinato', available: true },
+            { id: 'p14', name: 'Capricciosa', category: 'Pizze', price: 10.00, desc: 'Pomodoro, fior di latte, prosciutto cotto, olive, funghi, carciofini, salsiccia piccante', available: true },
+            { id: 'p15', name: 'Colosseo', category: 'Pizze', price: 10.00, desc: 'Pomodoro, fior di latte, salsiccia piccante, caciocavallo, olive', available: true },
+            { id: 'p16', name: 'Pinturicchio', category: 'Pizze', price: 10.00, desc: 'Pomodoro, fior di latte, salsiccia piccante, funghi, gorgonzola', available: true },
+            { id: 'p17', name: 'Parma', category: 'Pizze', price: 10.00, desc: 'Pomodoro, fior di latte, prosciutto crudo, bocconcini fior di latte, panna', available: true },
+            { id: 'p18', name: 'Romana', category: 'Pizze', price: 10.00, desc: 'Tonda stile romano stesa col mattarello: pomodoro, bocconcini fior di latte, acciughe, capperi, olio, pepe', available: true },
+            { id: 'p19', name: 'Tonno', category: 'Pizze', price: 10.00, desc: 'Pomodoro, bocconcini fior di latte, tonno, capperi, cipolla', available: true },
+            { id: 'p20', name: 'Garbatella', category: 'Pizze', price: 10.00, desc: 'Fior di latte, prosciutto cotto, mais, panna in cottura', available: true },
+            { id: 'p21', name: 'Gricia', category: 'Pizze', price: 10.00, desc: 'Bocconcini fior di latte, guanciale, pecorino, pepe', available: true },
+            { id: 'p22', name: 'Trasteverina', category: 'Pizze', price: 11.00, desc: 'Fior di latte, guanciale, carciofini, pecorino, pepe', available: true },
+            { id: 'p23', name: 'Norcina', category: 'Pizze', price: 11.00, desc: 'Fior di latte, salsiccia fresca, funghi, cipolla, grana', available: true },
+            { id: 'p24', name: 'Massimo', category: 'Pizze', price: 12.00, desc: 'Pomodoro, bufala, prosciutto cotto, grana', available: true },
+            { id: 'p25', name: 'Messicana', category: 'Pizze', price: 12.00, desc: 'Pomodoro, fior di latte, mais, cipolla, tonno, jalapenos', available: true },
+            { id: 'p26', name: 'Straccetti', category: 'Pizze', price: 12.00, desc: 'Pomodoro, bocconcini fior di latte, prosciutto crudo, rucola, grana, olio, sale, origano', available: true },
+            { id: 'p_cov', name: 'Coperto', category: 'Pizze', price: 2.00, desc: 'Coperto per persona', available: true },
+
+            // Bibite
+            { id: 'bb1', name: 'Coca Cola / Coca Cola Zero 0,33', category: 'Bibite', price: 2.50, desc: 'Lattina / Vetro 0,33 L', available: true },
+            { id: 'bb2', name: 'Fanta / Chinò / Sprite 0,33', category: 'Bibite', price: 2.50, desc: 'Lattina / Vetro 0,33 L', available: true },
+            { id: 'bb3', name: 'Estathè 0,33 (limone / pesca)', category: 'Bibite', price: 2.50, desc: 'Lattina 0,33 L', available: true },
+            { id: 'bb4', name: 'Acqua 0,50 L (liscia / gassata)', category: 'Bibite', price: 1.50, desc: 'Bottiglia 0,50 L', available: true },
+            { id: 'bb5', name: 'Acqua 1 L (liscia / gassata)', category: 'Bibite', price: 2.50, desc: 'Bottiglia 1 L', available: true },
+
+            // Vino
+            { id: 'v1', name: 'Vino della Casa 1 L', category: 'Vino', price: 6.00, desc: 'Bianco, rosato o rosso', available: true },
+            { id: 'v2', name: 'Vino della Casa 1/2 L', category: 'Vino', price: 4.00, desc: 'Bianco, rosato o rosso', available: true },
+
+            // Birre
+            { id: 'br1', name: 'Nastro Azzurro 0,33', category: 'Birre', price: 2.50, desc: 'Bottiglia 0,33 L', available: true },
+            { id: 'br2', name: 'Nastro Azzurro 0,62', category: 'Birre', price: 4.00, desc: 'Bottiglia 0,62 L', available: true },
+            { id: 'br3', name: 'Heineken 0,33', category: 'Birre', price: 2.50, desc: 'Bottiglia 0,33 L', available: true },
+            { id: 'br4', name: 'Heineken 0,66', category: 'Birre', price: 4.00, desc: 'Bottiglia 0,66 L', available: true },
+            { id: 'br5', name: 'Tuborg 0,33', category: 'Birre', price: 2.50, desc: 'Bottiglia 0,33 L', available: true },
+            { id: 'br6', name: 'Tuborg 0,66', category: 'Birre', price: 4.00, desc: 'Bottiglia 0,66 L', available: true },
+
+            // Liquori
+            { id: 'lq1', name: 'Amaro / Limoncello / Grappa', category: 'Liquori', price: 3.00, desc: 'Bicchierino', available: true },
+
+            // Gelati & Dolci
+            { id: 'gd1', name: 'Cassatine di Tommasino', category: 'Gelati & Dolci', price: 5.00, desc: 'Pistacchio e ricotta, gianduia', available: true },
+            { id: 'gd2', name: 'Semifreddo all\'Amaro del Capo', category: 'Gelati & Dolci', price: 5.00, desc: 'Dessert artigianale', available: true },
+            { id: 'gd3', name: 'Tiramisù', category: 'Gelati & Dolci', price: 5.00, desc: 'Dessert classico', available: true },
+            { id: 'gd4', name: 'Caffè', category: 'Gelati & Dolci', price: 1.00, desc: 'Espresso', available: true }
+        ];
+
+        const DOUGH_OPTIONS = [
+            { id: 'normale', label: 'Impasto Normale', price: 0 },
+            { id: 'romana', label: 'Stile Romano (mattarello)', price: 0 },
+            { id: 'senzalattosio', label: 'Senza Lattosio', price: 1.00 },
+            { id: 'mini', label: 'Pizza Mini', price: -1.00 }
+        ];
+
+        const EXTRA_TOPPINGS = [
+            { id: 'ex_bufala', label: 'Aggiunta Mozzarella di Bufala', price: 2.00 },
+            { id: 'ex_crudo', label: 'Aggiunta Prosciutto Crudo', price: 2.00 },
+            { id: 'ex_salame', label: 'Aggiunta Salsiccia Piccante', price: 2.00 },
+            { id: 'ex_patatine', label: 'Aggiunta Patatine Fritte', price: 2.00 },
+            { id: 'ex_funghi', label: 'Aggiunta Funghi', price: 2.00 },
+            { id: 'ex_gorgonzola', label: 'Aggiunta Gorgonzola', price: 2.00 },
+            { id: 'ex_rucola', label: 'Aggiunta Rucola e Grana', price: 2.00 },
+            { id: 'ex_caciocavallo', label: 'Aggiunta Caciocavallo', price: 2.00 }
+        ];
+
+        const REMOVAL_OPTIONS = [
+            'Senza Cipolla', 'Senza Aglio', 'Senza Lattosio', 'Poco Pomodoro', 'Senza Origano', 'Senza Olive'
+        ];
+
+        const CATEGORIES = ['Tutte', 'Pizze', 'Calzoni', 'Panzerotti al forno', 'Fritti', 'Tegamini', 'Bibite', 'Vino', 'Birre', 'Liquori', 'Gelati & Dolci'];
+
+        // Template Google Apps Script (Code.gs) pronto da copiare per il collettore Google Sheet
+        const GOOGLE_APPS_SCRIPT_TEMPLATE = `/**
+ * ErPizzettapp-Gestionale - Backend Google Sheets
+ * Istruzioni: Incolla questo codice in Estensioni -> Apps Script -> Code.gs
+ * Poi: Esegui deployment -> Nuovo deployment -> App Web -> Accesso: Chiunque
+ */
+
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheets_(ss);
+  const stateSheet = ss.getSheetByName('Stato_JSON');
+  const raw = stateSheet.getRange('A2').getValue();
+  const updatedAt = stateSheet.getRange('B2').getValue();
+  if (!raw) {
+    return jsonResponse_({ ok: true, empty: true, payload: null });
+  }
+  return jsonResponse_({
+    ok: true,
+    empty: false,
+    updatedAt: updatedAt,
+    payload: JSON.parse(raw)
+  });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensureSheets_(ss);
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action || 'SYNC_STATE';
+    const station = body.station || 'Postazione';
+    const payload = body.payload || {};
+    const nowIso = new Date().toISOString();
+
+    // 1. Salva snapshot JSON completo
+    const stateSheet = ss.getSheetByName('Stato_JSON');
+    stateSheet.getRange('A2').setValue(JSON.stringify(payload));
+    stateSheet.getRange('B2').setValue(nowIso);
+    stateSheet.getRange('C2').setValue(station);
+
+    // 2. Aggiorna vista leggibile Ordini_Attivi
+    if (payload.orders) {
+      updateActiveOrdersSheet_(ss.getSheetByName('Ordini_Attivi'), payload.orders);
+    }
+
+    // 3. Aggiorna vista leggibile Menu
+    if (payload.menu) {
+      updateMenuSheet_(ss.getSheetByName('Menu'), payload.menu);
+    }
+
+    // 4. Registra nuova vendita in Storico_Incassi se presente
+    if (action === 'SALE_CLOSED' && body.saleRecord) {
+      const s = body.saleRecord;
+      ss.getSheetByName('Storico_Incassi').appendRow([
+        nowIso,
+        s.targetName,
+        s.method,
+        Number(s.discount || 0),
+        Number(s.finalTotal || 0),
+        station
+      ]);
+    }
+
+    return jsonResponse_({ ok: true, updatedAt: nowIso, action: action });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.toString() });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function ensureSheets_(ss) {
+  if (!ss.getSheetByName('Ordini_Attivi')) {
+    const sh = ss.insertSheet('Ordini_Attivi');
+    sh.appendRow(['ID', 'Tavolo / Cliente', 'Stato', 'Coperti', 'Articoli', 'Totale (€)', 'Ultimo Aggiornamento']);
+    sh.getRange('1:1').setFontWeight('bold').setBackground('#f97316').setFontColor('#ffffff');
+  }
+  if (!ss.getSheetByName('Storico_Incassi')) {
+    const sh = ss.insertSheet('Storico_Incassi');
+    sh.appendRow(['Data e Ora', 'Tavolo / Cliente', 'Metodo Pagamento', 'Sconto (€)', 'Totale Incassato (€)', 'Postazione']);
+    sh.getRange('1:1').setFontWeight('bold').setBackground('#059669').setFontColor('#ffffff');
+  }
+  if (!ss.getSheetByName('Menu')) {
+    const sh = ss.insertSheet('Menu');
+    sh.appendRow(['ID', 'Categoria', 'Nome Piatto', 'Prezzo (€)', 'Disponibilità', 'Ingredienti']);
+    sh.getRange('1:1').setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffffff');
+  }
+  if (!ss.getSheetByName('Stato_JSON')) {
+    const sh = ss.insertSheet('Stato_JSON');
+    sh.appendRow(['JSON_COMPLETO', 'ULTIMO_AGGIORNAMENTO', 'POSTAZIONE']);
+    sh.getRange('1:1').setFontWeight('bold');
+  }
+}
+
+function updateActiveOrdersSheet_(sheet, ordersMap) {
+  const rows = [];
+  Object.keys(ordersMap).forEach(function(key) {
+    const o = ordersMap[key];
+    if (o && o.items && o.items.length > 0) {
+      const itemsText = o.items.map(function(i) {
+        return i.qty + 'x ' + i.name + (i.notes ? ' (' + i.notes + ')' : '');
+      }).join(', ');
+      const total = o.items.reduce(function(sum, i) { return sum + (i.unitPrice * i.qty); }, 0);
+      rows.push([
+        o.id,
+        o.type === 'table' ? 'Tavolo ' + o.number : 'Asporto: ' + o.customerName,
+        o.status,
+        o.covers || 0,
+        itemsText,
+        Number(total.toFixed(2)),
+        new Date().toLocaleTimeString('it-IT')
+      ]);
+    }
+  });
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).clearContent();
+  }
+  if (rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, 7).setValues(rows);
+  }
+}
+
+function updateMenuSheet_(sheet, menuList) {
+  const rows = menuList.map(function(m) {
+    return [m.id, m.category, m.name, Number(m.price), m.available ? 'Disponibile' : 'Esaurito', m.desc || ''];
+  });
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).clearContent();
+  }
+  if (rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, 6).setValues(rows);
+  }
+}
+
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+        // --- 2. STATO GLOBALE DELL'APPLICAZIONE ---
+        let state = {
+            currentTab: 'sala',
+            selectedOrderId: 'T1',
+            selectedCategory: 'Tutte',
+            soundEnabled: true,
+            tableCount: 12,
+            menu: [],
+            orders: {}, // Mappa id -> ordine (es. 'T1'...'T12', 'TA_123')
+            kdsTickets: [], // Array di comande inviate al forno
+            closedSales: [], // Storico incassi serata
+            selectedCheckoutId: null,
+            checkoutDiscount: 0,
+            checkoutDiscountType: 'euro', // 'euro' | 'percent'
+            checkoutSplit: 1,
+            checkoutPaymentMethod: 'Carta / POS',
+            lastModifiedAt: 0,
+            // Configurazione Sync Google Sheets
+            syncConfig: {
+                scriptUrl: '',
+                autoSync: true,
+                intervalMs: 5000,
+                stationName: 'Tablet Sala'
+            }
+        };
+
+        // Variabili runtime per gestione polling e stato rete
+        let syncTimerId = null;
+        let isSyncingNow = false;
+        let pendingSyncPush = false;
+        let lastSyncSuccessTime = null;
+        // Stato temporaneo importazione PDF
+        let pdfParsedItems = [];
+
+        // Stato temporaneo modale personalizzazione
+        let customizerState = {
+            menuItem: null,
+            dough: 'normale',
+            extras: [],
+            customExtras: [], // { label, price }
+            removals: [],
+            notes: '',
+            qty: 1
+        };
+
+        // --- 3. INIZIALIZZAZIONE & PERSISTENZA ---
+        function initApp() {
+            loadState();
+            updateClock();
+            setInterval(updateClock, 1000);
+            // Aggiorna timer KDS e Sala ogni 15 secondi
+            setInterval(() => {
+                if (state.currentTab === 'kds') renderKDS();
+                if (state.currentTab === 'sala') renderSala();
+            }, 15000);
+
+            // Popola textarea codice Apps Script
+            const codeArea = document.getElementById('apps-script-code-area');
+            if (codeArea) codeArea.value = GOOGLE_APPS_SCRIPT_TEMPLATE;
+
+            // Avvia motore sincronizzazione se configurato
+            setupSyncLoop();
+            updateSyncStatusUI('idle');
+
+            switchTab(state.currentTab || 'sala');
+            lucide.createIcons();
+        }
+
+        function createEmptyTables(count = 12) {
+            const tables = {};
+            const totalTables = Math.max(4, Math.min(40, Number(count) || 12));
+            for (let i = 1; i <= totalTables; i++) {
+                const id = `T${i}`;
+                tables[id] = {
+                    id: id,
+                    type: 'table',
+                    number: i,
+                    name: `Tavolo ${i}`,
+                    covers: 2,
+                    status: 'free', // 'free' | 'waiting' | 'served'
+                    items: [],
+                    createdAt: null
+                };
+            }
+            return tables;
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state = {
+                        ...state,
+                        ...parsed,
+                        syncConfig: {
+                            ...state.syncConfig,
+                            ...(parsed.syncConfig || {})
+                        }
+                    };
+                    if (!state.menu || state.menu.length === 0) state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
+                    if (!state.orders || Object.keys(state.orders).length === 0) state.orders = createEmptyTables(state.tableCount);
+                } else {
+                    state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
+                    state.orders = createEmptyTables(state.tableCount);
+                    populateDemoIntoState();
+                    saveState(false);
+                }
+            } catch (e) {
+                console.error('Errore lettura localStorage:', e);
+                state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
+                state.orders = createEmptyTables(12);
+            }
+        }
+
+        function saveState(triggerCloudPush = true, actionName = 'SYNC_STATE', extraBody = {}) {
+            try {
+                state.lastModifiedAt = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                updateHeaderBadges();
+
+                if (triggerCloudPush && state.syncConfig.scriptUrl) {
+                    pushStateToGoogleSheet(actionName, extraBody);
+                }
+            } catch (e) {
+                console.error('Errore salvataggio localStorage:', e);
+            }
+        }
+
+        // --- 3B. MOTORE SINCRONIZZAZIONE GOOGLE SHEETS / APPS SCRIPT ---
+        function setupSyncLoop() {
+            if (syncTimerId) {
+                clearInterval(syncTimerId);
+                syncTimerId = null;
+            }
+            const url = (state.syncConfig.scriptUrl || '').trim();
+            if (!url || !state.syncConfig.autoSync) {
+                updateSyncStatusUI('local');
+                return;
+            }
+
+            // Primo fetch immediato all'avvio
+            pullStateFromGoogleSheet(true);
+
+            const interval = Math.max(3000, Number(state.syncConfig.intervalMs) || 5000);
+            syncTimerId = setInterval(() => {
+                if (!document.hidden && state.syncConfig.autoSync && state.syncConfig.scriptUrl) {
+                    pullStateFromGoogleSheet(true);
+                }
+            }, interval);
+        }
+
+        function updateSyncStatusUI(status, customLabel = null) {
+            const dot = document.getElementById('sync-status-dot');
+            const text = document.getElementById('sync-status-text');
+            const timeEl = document.getElementById('sync-last-time');
+            const icon = document.getElementById('sync-now-icon');
+            const diagMode = document.getElementById('diag-mode');
+            const diagLast = document.getElementById('diag-last-sync');
+            const diagQueue = document.getElementById('diag-pending-queue');
+
+            const hasUrl = Boolean((state.syncConfig.scriptUrl || '').trim());
+
+            if (icon) {
+                if (status === 'syncing') icon.classList.add('animate-spin', 'text-brand-400');
+                else icon.classList.remove('animate-spin', 'text-brand-400');
+            }
+
+            if (!hasUrl) {
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+                if (text) {
+                    text.textContent = 'Solo Locale';
+                    text.className = 'text-slate-300 font-bold';
+                }
+                if (timeEl) timeEl.textContent = 'Nessun foglio collegato';
+                if (diagMode) diagMode.textContent = 'Solo Locale (Offline)';
+                return;
+            }
+
+            if (status === 'syncing') {
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+                if (text) {
+                    text.textContent = customLabel || 'Sincronizzazione...';
+                    text.className = 'text-amber-300 font-bold';
+                }
+            } else if (status === 'synced') {
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                if (text) {
+                    text.textContent = 'Google Sheet Sincronizzato';
+                    text.className = 'text-emerald-400 font-bold';
+                }
+                if (lastSyncSuccessTime && timeEl) {
+                    timeEl.textContent = 'Agg. ' + lastSyncSuccessTime;
+                }
+                if (diagMode) diagMode.textContent = state.syncConfig.autoSync ? `Auto (${state.syncConfig.intervalMs / 1000}s)` : 'Manuale';
+                if (diagLast && lastSyncSuccessTime) diagLast.textContent = lastSyncSuccessTime;
+            } else if (status === 'error') {
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+                if (text) {
+                    text.textContent = 'Errore Sync (Cache Attiva)';
+                    text.className = 'text-red-400 font-bold';
+                }
+                if (timeEl) timeEl.textContent = 'Riprovo in automatico...';
+            }
+
+            if (diagQueue) diagQueue.textContent = pendingSyncPush ? '1 (In attesa rete)' : '0';
+        }
+
+        function buildSyncPayload() {
+            return {
+                tableCount: state.tableCount,
+                menu: state.menu,
+                orders: state.orders,
+                kdsTickets: state.kdsTickets,
+                closedSales: state.closedSales,
+                lastModifiedAt: state.lastModifiedAt
+            };
+        }
+
+        async function pushStateToGoogleSheet(actionName = 'SYNC_STATE', extraBody = {}) {
+            const url = (state.syncConfig.scriptUrl || '').trim();
+            if (!url) return;
+
+            pendingSyncPush = true;
+            updateSyncStatusUI('syncing', 'Invio dati...');
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    // text/plain evita il preflight OPTIONS CORS su Google Apps Script
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify({
+                        action: actionName,
+                        station: state.syncConfig.stationName || 'Postazione',
+                        payload: buildSyncPayload(),
+                        ...extraBody
+                    })
+                });
+
+                const result = await response.json();
+                if (result && result.ok) {
+                    pendingSyncPush = false;
+                    lastSyncSuccessTime = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    updateSyncStatusUI('synced');
+                } else {
+                    throw new Error(result?.error || 'Risposta non valida dallo script');
+                }
+            } catch (err) {
+                console.warn('Errore invio a Google Sheet:', err);
+                updateSyncStatusUI('error');
+            }
+        }
+
+        async function pullStateFromGoogleSheet(silent = true) {
+            const url = (state.syncConfig.scriptUrl || '').trim();
+            if (!url || isSyncingNow) return;
+
+            // Se c'è un invio locale in sospeso, prova prima a inviare quello
+            if (pendingSyncPush) {
+                await pushStateToGoogleSheet('RETRY_SYNC');
+                return;
+            }
+
+            isSyncingNow = true;
+            if (!silent) updateSyncStatusUI('syncing', 'Scarico dati...');
+
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const response = await fetch(`${url}${sep}t=${Date.now()}`, {
+                    method: 'GET'
+                });
+                const data = await response.json();
+
+                if (data && data.ok) {
+                    lastSyncSuccessTime = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    updateSyncStatusUI('synced');
+
+                    if (!data.empty && data.payload) {
+                        const remote = data.payload;
+                        // Applica i dati remoti se più recenti dello stato locale
+                        if ((remote.lastModifiedAt || 0) > (state.lastModifiedAt || 0)) {
+                            const prevPreparingCount = state.kdsTickets.filter(t => t.status === 'preparing').length;
+
+                            state.tableCount = remote.tableCount || state.tableCount;
+                            if (Array.isArray(remote.menu)) state.menu = remote.menu;
+                            if (remote.orders) state.orders = remote.orders;
+                            if (Array.isArray(remote.kdsTickets)) state.kdsTickets = remote.kdsTickets;
+                            if (Array.isArray(remote.closedSales)) state.closedSales = remote.closedSales;
+                            state.lastModifiedAt = remote.lastModifiedAt;
+
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                            updateHeaderBadges();
+
+                            // Suona se è arrivata una nuova comanda dal resto del locale
+                            const newPreparingCount = state.kdsTickets.filter(t => t.status === 'preparing').length;
+                            if (newPreparingCount > prevPreparingCount) {
+                                playNotificationSound('send');
+                                showToast('🔥 Nuova comanda ricevuta dal Foglio Google!', 'info');
+                            }
+
+                            // Aggiorna la vista corrente senza disturbare modali aperte
+                            refreshCurrentActiveView();
+                        }
+                    }
+                    if (!silent) showToast('Sincronizzazione con Google Sheet completata!', 'success');
+                } else {
+                    throw new Error(data?.error || 'Errore lettura dati');
+                }
+            } catch (err) {
+                console.warn('Errore polling Google Sheet:', err);
+                updateSyncStatusUI('error');
+                if (!silent) showToast('Impossibile contattare il Google Sheet. Controlla l\'URL.', 'error');
+            } finally {
+                isSyncingNow = false;
+            }
+        }
+
+        function manualSyncNow() {
+            const url = (state.syncConfig.scriptUrl || '').trim();
+            if (!url) {
+                switchTab('sync');
+                showToast('Inserisci prima l\'URL di Google Apps Script nelle impostazioni', 'info');
+                return;
+            }
+            pullStateFromGoogleSheet(false);
+        }
+
+        function refreshCurrentActiveView() {
+            if (state.currentTab === 'sala') renderSala();
+            else if (state.currentTab === 'comanda') renderComandaView();
+            else if (state.currentTab === 'kds') renderKDS();
+            else if (state.currentTab === 'cassa') renderCassa();
+            else if (state.currentTab === 'menu') renderManageMenu();
+        }
+
+        // --- 4. AUDIO & NOTIFICHE VISIVE ---
+        function playNotificationSound(type = 'send') {
+            if (!state.soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+
+                if (type === 'ready') {
+                    // Doppio ding per pizza pronta
+                    synth.triggerAttackRelease('E5', '8n');
+                    setTimeout(() => synth.triggerAttackRelease('A5', '4n'), 180);
+                } else {
+                    // Singolo beep di conferma invio
+                    synth.triggerAttackRelease('C5', '8n');
+                }
+            } catch (err) {
+                // Ignora errori audio se l'utente non ha ancora interagito
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            showToast(state.soundEnabled ? 'Suoni di notifica attivati' : 'Suoni disattivati', 'info');
+            saveState();
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                warning: 'bg-amber-600 text-white border-amber-300',
+                error: 'bg-red-600 text-white border-red-300',
+                info: 'bg-slate-800 text-white border-brand-500'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border-l-4 text-sm font-bold flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const el = document.getElementById('live-clock');
+            if (el) {
+                el.textContent = now.toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: 'short' }) + ' • ' + now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+        }
+
+        function formatEuro(amount) {
+            return '€ ' + Number(amount || 0).toFixed(2).replace('.', ',');
+        }
+
+        // --- 5. NAVIGAZIONE TRA LE VISTE ---
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+            
+            // Nascondi tutte le sezioni
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`view-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            // Aggiorna stile bottoni nav
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-brand-600', 'text-white', 'shadow');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-700/70');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-700/70');
+                activeBtn.classList.add('bg-brand-600', 'text-white', 'shadow');
+            }
+
+            // Render specifico della vista
+            if (tabName === 'sala') renderSala();
+            if (tabName === 'comanda') renderComandaView();
+            if (tabName === 'kds') renderKDS();
+            if (tabName === 'cassa') renderCassa();
+            if (tabName === 'menu') renderManageMenu();
+            if (tabName === 'sync') renderSyncSettingsView();
+
+            updateHeaderBadges();
+            lucide.createIcons();
+        }
+
+        function updateHeaderBadges() {
+            const activeKds = state.kdsTickets.filter(t => t.status === 'preparing' || t.status === 'ready').length;
+            const kdsHeaderCount = document.getElementById('header-kds-count');
+            const navKdsBadge = document.getElementById('nav-kds-badge');
+            const navComandaBadge = document.getElementById('nav-comanda-badge');
+
+            if (kdsHeaderCount) kdsHeaderCount.textContent = activeKds;
+            if (navKdsBadge) navKdsBadge.textContent = activeKds;
+
+            const currentOrder = state.orders[state.selectedOrderId];
+            if (navComandaBadge && currentOrder) {
+                navComandaBadge.textContent = currentOrder.type === 'table' ? `T${currentOrder.number}` : 'ASP';
+                navComandaBadge.classList.remove('hidden');
+            }
+        }
+
+        // --- 6. VISTA 1: SALA & ASPORTO ---
+        function renderSala() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '';
+
+            const tableCount = Number(state.tableCount) || 12;
+            const titleEl = document.getElementById('tables-section-title');
+            if (titleEl) titleEl.textContent = `Tavoli in Sala (1 - ${tableCount})`;
+
+            // Tavoli configurati
+            for (let i = 1; i <= tableCount; i++) {
+                const id = `T${i}`;
+                if (!state.orders[id]) {
+                    state.orders[id] = {
+                        id: id,
+                        type: 'table',
+                        number: i,
+                        name: `Tavolo ${i}`,
+                        covers: 2,
+                        status: 'free',
+                        items: [],
+                        createdAt: null
+                    };
+                }
+                const order = state.orders[id];
+                const total = calculateOrderTotal(order);
+                const itemCount = order.items.reduce((sum, item) => sum + item.qty, 0);
+                const elapsedMins = order.createdAt ? Math.floor((Date.now() - order.createdAt) / 60000) : 0;
+
+                let cardStyle = 'bg-white border-emerald-200 hover:border-emerald-400';
+                let badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Libero</span>`;
+                let iconColor = 'text-emerald-600 bg-emerald-50';
+
+                if (order.status === 'waiting') {
+                    cardStyle = 'bg-amber-50/70 border-amber-300 hover:border-amber-500';
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-900">In Attesa</span>`;
+                    iconColor = 'text-amber-600 bg-amber-100';
+                } else if (order.status === 'served') {
+                    cardStyle = 'bg-blue-50/70 border-blue-300 hover:border-blue-500';
+                    badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-200 text-blue-900">Pronto / Servito</span>`;
+                    iconColor = 'text-blue-600 bg-blue-100';
+                }
+
+                const card = document.createElement('button');
+                card.onclick = () => openOrderForTable(id);
+                card.className = `p-4 rounded-2xl border-2 text-left transition active:scale-95 shadow-sm flex flex-col justify-between min-h-[132px] ${cardStyle}`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between w-full">
+                        <span class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base ${iconColor}">
+                            ${i}
+                        </span>
+                        ${badgeHtml}
+                    </div>
+                    <div class="mt-3 w-full">
+                        <div class="flex items-center justify-between">
+                            <span class="font-extrabold text-slate-900 text-base">Tavolo ${i}</span>
+                            ${order.status !== 'free' && order.createdAt ? `<span class="text-[11px] font-bold text-slate-500">${elapsedMins}m</span>` : ''}
+                        </div>
+                        ${order.status === 'free' && itemCount === 0 
+                            ? `<p class="text-xs text-slate-400 mt-0.5">Tocca per aprire</p>`
+                            : `<div class="flex items-center justify-between text-xs mt-1">
+                                 <span class="text-slate-600 font-medium">${order.covers} cop. • ${itemCount} pz</span>
+                                 <span class="font-extrabold text-slate-900">${formatEuro(total)}</span>
+                               </div>`
+                        }
+                    </div>
+                `;
+                grid.appendChild(card);
+            }
+
+            // Lista Asporti Attivi
+            const taList = document.getElementById('takeaway-list');
+            const takeaways = Object.values(state.orders).filter(o => o.type === 'takeaway');
+            
+            if (takeaways.length === 0) {
+                taList.innerHTML = `
+                    <div class="col-span-full py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-slate-500 text-sm">
+                        Nessun ordine d'asporto attivo al momento. Clicca su <strong>"Nuovo Asporto"</strong> per inserirne uno.
+                    </div>
+                `;
+            } else {
+                taList.innerHTML = takeaways.map(ta => {
+                    const total = calculateOrderTotal(ta);
+                    const count = ta.items.reduce((s, i) => s + i.qty, 0);
+                    const statusBadge = ta.status === 'served' 
+                        ? `<span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-full">Pronto al Banco</span>`
+                        : `<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">In Preparazione</span>`;
+
+                    return `
+                        <div onclick="openOrderForTable('${ta.id}')" class="cursor-pointer p-4 rounded-xl border-2 border-slate-200 hover:border-brand-500 bg-slate-50/60 transition flex flex-col justify-between gap-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold text-slate-900 flex items-center gap-1.5">
+                                    <i data-lucide="clock" class="w-4 h-4 text-brand-600"></i> ${ta.pickupTime || '--:--'}
+                                </span>
+                                ${statusBadge}
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-800 text-base">${ta.customerName}</p>
+                                ${ta.phone ? `<p class="text-xs text-slate-500">${ta.phone}</p>` : ''}
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                                <span class="font-semibold text-slate-600">${count} articoli</span>
+                                <span class="font-extrabold text-brand-600 text-sm">${formatEuro(total)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function openOrderForTable(orderId) {
+            state.selectedOrderId = orderId;
+            switchTab('comanda');
+        }
+
+        // Modale Nuovo Asporto
+        function openNewTakeawayModal() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() + 20);
+            const defaultTime = now.toTimeString().slice(0, 5);
+            document.getElementById('ta-name').value = '';
+            document.getElementById('ta-time').value = defaultTime;
+            document.getElementById('ta-phone').value = '';
+            document.getElementById('takeaway-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('ta-name').focus(), 100);
+        }
+
+        function closeTakeawayModal() {
+            document.getElementById('takeaway-modal').classList.add('hidden');
+        }
+
+        function createTakeawayOrder() {
+            const name = document.getElementById('ta-name').value.trim();
+            const time = document.getElementById('ta-time').value;
+            const phone = document.getElementById('ta-phone').value.trim();
+
+            if (!name) {
+                showToast('Inserisci il nome del cliente per l\'asporto', 'warning');
+                return;
+            }
+
+            const id = 'TA_' + Date.now();
+            state.orders[id] = {
+                id: id,
+                type: 'takeaway',
+                name: `Asporto: ${name}`,
+                customerName: name,
+                pickupTime: time || 'Subito',
+                phone: phone,
+                covers: 0,
+                status: 'waiting',
+                items: [],
+                createdAt: Date.now()
+            };
+
+            saveState(true, 'NEW_TAKEAWAY');
+            closeTakeawayModal();
+            openOrderForTable(id);
+            showToast(`Asporto creato per ${name}`);
+        }
+
+        // --- 7. VISTA 2: PRESA COMANDA VELOCE ---
+        function renderComandaView() {
+            // Popola dropdown selezione tavolo/asporto
+            const select = document.getElementById('active-order-select');
+            select.innerHTML = Object.values(state.orders).map(o => {
+                const label = o.type === 'table' 
+                    ? `Tavolo ${o.number} ${o.status !== 'free' ? '• (Occupato)' : ''}`
+                    : `Asporto: ${o.customerName} (${o.pickupTime})`;
+                return `<option value="${o.id}" ${o.id === state.selectedOrderId ? 'selected' : ''}>${label}</option>`;
+            }).join('');
+
+            // Render categorie
+            const catContainer = document.getElementById('category-tabs');
+            catContainer.innerHTML = CATEGORIES.map(cat => {
+                const active = state.selectedCategory === cat;
+                return `
+                    <button onclick="selectCategory('${cat}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition ${active ? 'bg-slate-900 text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+
+            renderComandaMenu();
+            renderComandaSummary();
+        }
+
+        function selectOrderFromDropdown(orderId) {
+            state.selectedOrderId = orderId;
+            renderComandaSummary();
+            updateHeaderBadges();
+        }
+
+        function selectCategory(cat) {
+            state.selectedCategory = cat;
+            renderComandaView();
+        }
+
+        function renderComandaMenu() {
+            const grid = document.getElementById('comanda-products-grid');
+            const search = (document.getElementById('menu-search-input')?.value || '').toLowerCase().trim();
+
+            const filtered = state.menu.filter(item => {
+                const matchCat = state.selectedCategory === 'Tutte' || item.category === state.selectedCategory;
+                const matchSearch = !search || item.name.toLowerCase().includes(search) || (item.desc && item.desc.toLowerCase().includes(search));
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">Nessun piatto trovato con questi filtri.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                if (!item.available) {
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 opacity-60 flex justify-between items-center">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-red-600 bg-red-100 px-2 py-0.5 rounded">Esaurito</span>
+                                <h4 class="font-bold text-slate-700 mt-1 line-through">${item.name}</h4>
+                            </div>
+                            <span class="font-bold text-slate-500">${formatEuro(item.price)}</span>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-500 shadow-sm transition flex flex-col justify-between gap-2">
+                        <div class="flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${item.category}</span>
+                                <h4 class="font-extrabold text-slate-900 text-base leading-snug">${item.name}</h4>
+                                <p class="text-xs text-slate-500 line-clamp-2 mt-0.5">${item.desc || ''}</p>
+                            </div>
+                            <span class="font-extrabold text-brand-600 text-base whitespace-nowrap">${formatEuro(item.price)}</span>
+                        </div>
+                        <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="openCustomizerModal('${item.id}')" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1 transition">
+                                <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Personalizza
+                            </button>
+                            <button onclick="quickAddItem('${item.id}')" class="py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold text-xs flex items-center justify-center gap-1 shadow-sm transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Rapido
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Aggiunta rapida senza modifiche
+        function quickAddItem(menuId) {
+            const item = state.menu.find(m => m.id === menuId);
+            if (!item || !item.available) return;
+
+            addItemToCurrentOrder({
+                menuId: item.id,
+                name: item.name,
+                category: item.category,
+                unitPrice: item.price,
+                dough: item.category.includes('Pizze') ? 'Impasto Normale' : null,
+                extras: [],
+                removals: [],
+                notes: '',
+                qty: 1
+            });
+            showToast(`+1 ${item.name} aggiunto`, 'success');
+        }
+
+        // Modale Personalizzazione
+        function openCustomizerModal(menuId) {
+            const item = state.menu.find(m => m.id === menuId);
+            if (!item) return;
+
+            customizerState = {
+                menuItem: item,
+                dough: 'normale',
+                extras: [],
+                customExtras: [],
+                removals: [],
+                notes: '',
+                qty: 1
+            };
+
+            document.getElementById('cust-modal-category').textContent = item.category;
+            document.getElementById('cust-modal-title').textContent = item.name;
+            document.getElementById('cust-notes-input').value = '';
+            const extraInput = document.getElementById('cust-custom-extra-input');
+            const remInput = document.getElementById('cust-custom-removal-input');
+            if (extraInput) extraInput.value = '';
+            if (remInput) remInput.value = '';
+            document.getElementById('cust-qty').textContent = '1';
+
+            const isPizza = item.category.includes('Pizze') || item.category === 'Calzoni' || item.category === 'Panzerotti al forno';
+            const isDrinkOrDessert = item.category === 'Bibite' || item.category === 'Vino' || item.category === 'Birre' || item.category === 'Liquori' || item.category === 'Gelati & Dolci';
+            document.getElementById('cust-dough-section').classList.toggle('hidden', !isPizza);
+            document.getElementById('cust-extras-section').classList.toggle('hidden', isDrinkOrDessert);
+            document.getElementById('cust-removals-section').classList.toggle('hidden', isDrinkOrDessert);
+
+            renderCustomizerOptions();
+            updateCustomizerTotal();
+            document.getElementById('customizer-modal').classList.remove('hidden');
+        }
+
+        function closeCustomizerModal() {
+            document.getElementById('customizer-modal').classList.add('hidden');
+        }
+
+        function renderCustomizerOptions() {
+            // Impasti
+            document.getElementById('cust-dough-options').innerHTML = DOUGH_OPTIONS.map(d => {
+                const selected = customizerState.dough === d.id;
+                return `
+                    <button type="button" onclick="selectDough('${d.id}')" class="p-2.5 rounded-xl border-2 text-left text-xs font-bold transition flex justify-between items-center ${selected ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                        <span>${d.label}</span>
+                        <span class="text-slate-500">${d.price > 0 ? '+' + formatEuro(d.price) : (d.price < 0 ? formatEuro(d.price) : 'Incluso')}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // Extra predefiniti + personalizzati
+            const defaultExtrasHtml = EXTRA_TOPPINGS.map(ex => {
+                const selected = customizerState.extras.includes(ex.id);
+                return `
+                    <button type="button" onclick="toggleExtra('${ex.id}')" class="p-2.5 rounded-xl border-2 text-left text-xs font-bold transition flex justify-between items-center ${selected ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                        <span>+ ${ex.label}</span>
+                        <span class="text-emerald-700">+${formatEuro(ex.price)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const customExtrasHtml = (customizerState.customExtras || []).map((cex, idx) => `
+                <button type="button" onclick="removeCustomExtra(${idx})" class="p-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-900 text-left text-xs font-bold transition flex justify-between items-center" title="Clicca per rimuovere">
+                    <span>+ ${cex.label} ✕</span>
+                    <span class="text-emerald-700">+${formatEuro(cex.price)}</span>
+                </button>
+            `).join('');
+
+            document.getElementById('cust-extras-options').innerHTML = defaultExtrasHtml + customExtrasHtml;
+
+            // Rimozioni predefinite + personalizzate
+            const allRemovals = Array.from(new Set([...REMOVAL_OPTIONS, ...customizerState.removals]));
+            document.getElementById('cust-removals-options').innerHTML = allRemovals.map(rem => {
+                const selected = customizerState.removals.includes(rem);
+                return `
+                    <button type="button" onclick="toggleRemoval('${rem.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-full border text-xs font-bold transition ${selected ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}">
+                        ${rem}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectDough(doughId) {
+            customizerState.dough = doughId;
+            renderCustomizerOptions();
+            updateCustomizerTotal();
+        }
+
+        function toggleExtra(extraId) {
+            const idx = customizerState.extras.indexOf(extraId);
+            if (idx > -1) {
+                customizerState.extras.splice(idx, 1);
+            } else {
+                customizerState.extras.push(extraId);
+            }
+            renderCustomizerOptions();
+            updateCustomizerTotal();
+        }
+
+        function toggleRemoval(remLabel) {
+            const idx = customizerState.removals.indexOf(remLabel);
+            if (idx > -1) {
+                customizerState.removals.splice(idx, 1);
+            } else {
+                customizerState.removals.push(remLabel);
+            }
+            renderCustomizerOptions();
+        }
+
+        function addCustomExtraFromInput() {
+            const labelInput = document.getElementById('cust-custom-extra-input');
+            const priceInput = document.getElementById('cust-custom-extra-price');
+            const label = (labelInput.value || '').trim();
+            const price = Math.max(0, parseFloat(priceInput.value) || 0);
+            if (!label) {
+                showToast('Scrivi il nome dell\'aggiunta prima di inserirla', 'warning');
+                return;
+            }
+            customizerState.customExtras.push({ label, price });
+            labelInput.value = '';
+            renderCustomizerOptions();
+            updateCustomizerTotal();
+        }
+
+        function removeCustomExtra(idx) {
+            customizerState.customExtras.splice(idx, 1);
+            renderCustomizerOptions();
+            updateCustomizerTotal();
+        }
+
+        function addCustomRemovalFromInput() {
+            const input = document.getElementById('cust-custom-removal-input');
+            let label = (input.value || '').trim();
+            if (!label) {
+                showToast('Scrivi l\'ingrediente da togliere', 'warning');
+                return;
+            }
+            if (!/^senza\s+/i.test(label) && !/^no\s+/i.test(label)) {
+                label = 'Senza ' + label;
+            }
+            if (!customizerState.removals.includes(label)) {
+                customizerState.removals.push(label);
+            }
+            input.value = '';
+            renderCustomizerOptions();
+        }
+
+        function changeCustQty(delta) {
+            customizerState.qty = Math.max(1, customizerState.qty + delta);
+            document.getElementById('cust-qty').textContent = customizerState.qty;
+            updateCustomizerTotal();
+        }
+
+        function calculateCustomizedUnitPrice() {
+            if (!customizerState.menuItem) return 0;
+            let price = customizerState.menuItem.price;
+            if (customizerState.menuItem.category.includes('Pizze') || customizerState.menuItem.category === 'Calzoni' || customizerState.menuItem.category === 'Panzerotti al forno') {
+                const d = DOUGH_OPTIONS.find(x => x.id === customizerState.dough);
+                if (d) price += d.price;
+            }
+            customizerState.extras.forEach(exId => {
+                const ex = EXTRA_TOPPINGS.find(x => x.id === exId);
+                if (ex) price += ex.price;
+            });
+            (customizerState.customExtras || []).forEach(cex => {
+                price += (cex.price || 0);
+            });
+            return Math.max(0, price);
+        }
+
+        function updateCustomizerTotal() {
+            const total = calculateCustomizedUnitPrice() * customizerState.qty;
+            document.getElementById('cust-total-price').textContent = formatEuro(total);
+        }
+
+        function confirmAddCustomizedItem() {
+            const item = customizerState.menuItem;
+            const doughObj = (item.category.includes('Pizze') || item.category === 'Calzoni' || item.category === 'Panzerotti al forno')
+                ? DOUGH_OPTIONS.find(d => d.id === customizerState.dough)
+                : null;
+            const extraLabels = [
+                ...customizerState.extras.map(id => EXTRA_TOPPINGS.find(e => e.id === id)?.label).filter(Boolean),
+                ...(customizerState.customExtras || []).map(cex => cex.price > 0 ? `${cex.label} (+${formatEuro(cex.price)})` : cex.label)
+            ];
+            const notes = document.getElementById('cust-notes-input').value.trim();
+
+            addItemToCurrentOrder({
+                menuId: item.id,
+                name: item.name,
+                category: item.category,
+                unitPrice: calculateCustomizedUnitPrice(),
+                dough: doughObj ? doughObj.label : null,
+                extras: extraLabels,
+                removals: [...customizerState.removals],
+                notes: notes,
+                qty: customizerState.qty
+            });
+
+            closeCustomizerModal();
+            showToast(`${customizerState.qty}x ${item.name} aggiunto alla comanda`);
+        }
+
+        function addItemToCurrentOrder(newItem) {
+            const order = state.orders[state.selectedOrderId];
+            if (!order) return;
+
+            // Controlla se esiste già un articolo identico NON ancora inviato al forno
+            const existingIndex = order.items.findIndex(i => 
+                !i.sentToKitchen &&
+                i.menuId === newItem.menuId &&
+                i.dough === newItem.dough &&
+                JSON.stringify(i.extras) === JSON.stringify(newItem.extras) &&
+                JSON.stringify(i.removals) === JSON.stringify(newItem.removals) &&
+                i.notes === newItem.notes
+            );
+
+            if (existingIndex > -1) {
+                order.items[existingIndex].qty += newItem.qty;
+            } else {
+                order.items.push({
+                    uid: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                    ...newItem,
+                    sentToKitchen: false
+                });
+            }
+
+            if (order.status === 'free') {
+                order.status = 'waiting';
+                order.createdAt = Date.now();
+            }
+
+            saveState();
+            renderComandaSummary();
+        }
+
+        function updateOrderItemQty(uid, delta) {
+            const order = state.orders[state.selectedOrderId];
+            if (!order) return;
+            const idx = order.items.findIndex(i => i.uid === uid);
+            if (idx === -1) return;
+
+            order.items[idx].qty += delta;
+            if (order.items[idx].qty <= 0) {
+                order.items.splice(idx, 1);
+            }
+
+            if (order.items.length === 0 && order.type === 'table') {
+                order.status = 'free';
+            }
+
+            saveState();
+            renderComandaSummary();
+        }
+
+        function changeCovers(delta) {
+            const order = state.orders[state.selectedOrderId];
+            if (!order || order.type !== 'table') return;
+            order.covers = Math.max(0, (order.covers || 0) + delta);
+
+            // Aggiorna automaticamente la riga "Coperto" in comanda con il prezzo del menu (default € 2,00)
+            const coverMenuItem = state.menu.find(m => m.id === 'p_cov' || m.name.toLowerCase() === 'coperto');
+            const coverPrice = coverMenuItem ? coverMenuItem.price : 2.00;
+            const existingIdx = order.items.findIndex(i => i.menuId === 'p_cov' || i.name.toLowerCase() === 'coperto');
+
+            if (order.covers === 0) {
+                if (existingIdx > -1) order.items.splice(existingIdx, 1);
+            } else {
+                if (existingIdx > -1) {
+                    order.items[existingIdx].qty = order.covers;
+                    order.items[existingIdx].unitPrice = coverPrice;
+                } else {
+                    order.items.unshift({
+                        uid: 'cov_' + order.id,
+                        menuId: 'p_cov',
+                        name: 'Coperto',
+                        category: 'Pizze',
+                        unitPrice: coverPrice,
+                        dough: null,
+                        extras: [],
+                        removals: [],
+                        notes: '',
+                        qty: order.covers,
+                        sentToKitchen: true // il coperto non ha bisogno di andare al forno
+                    });
+                }
+                if (order.status === 'free') {
+                    order.status = 'waiting';
+                    order.createdAt = Date.now();
+                }
+            }
+
+            if (order.items.length === 0) {
+                order.status = 'free';
+                order.createdAt = null;
+            }
+
+            saveState(true, 'COVERS_UPDATE');
+            renderComandaSummary();
+        }
+
+        function calculateOrderTotal(order) {
+            if (!order || !order.items) return 0;
+            return order.items.reduce((sum, item) => sum + (item.unitPrice * item.qty), 0);
+        }
+
+        function renderComandaSummary() {
+            const order = state.orders[state.selectedOrderId];
+            if (!order) return;
+
+            document.getElementById('comanda-target-type').textContent = order.type === 'table' ? 'TAVOLO SALA' : `ASPORTO • RITIRO ${order.pickupTime}`;
+            document.getElementById('comanda-target-title').textContent = order.type === 'table' ? `Tavolo ${order.number}` : order.customerName;
+            document.getElementById('comanda-covers').textContent = order.type === 'table' ? order.covers : 'Asporto';
+
+            const listEl = document.getElementById('comanda-items-list');
+            if (order.items.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-10 text-slate-400">
+                        <i data-lucide="utensils-crossed" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+                        <p class="text-sm font-medium">La comanda è vuota.</p>
+                        <p class="text-xs">Seleziona pizze o bevande dal menu a sinistra.</p>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = order.items.map(item => {
+                    const hasCustom = (item.dough && item.dough !== 'Impasto Normale') || item.extras.length > 0 || item.removals.length > 0 || item.notes;
+                    return `
+                        <div class="p-3 rounded-xl border ${item.sentToKitchen ? 'bg-slate-50 border-slate-200' : 'bg-amber-50/50 border-amber-300'} flex justify-between items-start gap-2">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-extrabold text-slate-900 text-sm">${item.name}</span>
+                                    ${item.sentToKitchen 
+                                        ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Inviato</span>`
+                                        : `<span class="text-[10px] font-bold bg-brand-100 text-brand-800 px-1.5 py-0.5 rounded">Nuovo</span>`
+                                    }
+                                </div>
+                                ${hasCustom ? `
+                                    <div class="text-xs mt-1 space-y-0.5">
+                                        ${item.dough && item.dough !== 'Impasto Normale' ? `<div class="text-purple-700 font-bold">• ${item.dough}</div>` : ''}
+                                        ${item.extras.length ? `<div class="text-emerald-700 font-semibold">+ ${item.extras.join(', ')}</div>` : ''}
+                                        ${item.removals.length ? `<div class="text-red-600 font-semibold">- ${item.removals.join(', ')}</div>` : ''}
+                                        ${item.notes ? `<div class="text-slate-700 italic bg-white px-2 py-0.5 rounded border border-slate-200 inline-block mt-0.5">"${item.notes}"</div>` : ''}
+                                    </div>
+                                ` : ''}
+                                <div class="text-xs font-bold text-slate-500 mt-1">${formatEuro(item.unitPrice * item.qty)}</div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1">
+                                <button onclick="updateOrderItemQty('${item.uid}', -1)" class="w-7 h-7 rounded bg-slate-100 hover:bg-red-100 hover:text-red-700 font-bold text-sm">-</button>
+                                <span class="font-extrabold text-sm w-5 text-center">${item.qty}</span>
+                                <button onclick="updateOrderItemQty('${item.uid}', 1)" class="w-7 h-7 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 font-bold text-sm">+</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const totalQty = order.items.reduce((s, i) => s + i.qty, 0);
+            const subtotal = calculateOrderTotal(order);
+            document.getElementById('comanda-total-items').textContent = totalQty;
+            document.getElementById('comanda-subtotal').textContent = formatEuro(subtotal);
+            lucide.createIcons();
+        }
+
+        // Invio al Forno / Cucina
+        function sendOrderToKitchen() {
+            const order = state.orders[state.selectedOrderId];
+            if (!order) return;
+
+            const unsentItems = order.items.filter(i => !i.sentToKitchen);
+            if (unsentItems.length === 0) {
+                showToast('Nessun nuovo articolo da inviare al forno!', 'warning');
+                return;
+            }
+
+            // Crea ticket KDS
+            const ticket = {
+                ticketId: 'KDS_' + Date.now(),
+                orderId: order.id,
+                targetLabel: order.type === 'table' ? `Tavolo ${order.number}` : `Asporto: ${order.customerName} (${order.pickupTime})`,
+                isTakeaway: order.type === 'takeaway',
+                sentAt: Date.now(),
+                status: 'preparing', // 'preparing' | 'ready' | 'served'
+                items: JSON.parse(JSON.stringify(unsentItems))
+            };
+
+            state.kdsTickets.push(ticket);
+
+            // Segna gli articoli come inviati nell'ordine del tavolo
+            order.items.forEach(i => { i.sentToKitchen = true; });
+            order.status = 'waiting';
+
+            saveState(true, 'SEND_KITCHEN');
+            playNotificationSound('send');
+            renderComandaSummary();
+            showToast(`Comanda inviata al Forno / Cucina (${unsentItems.length} righe)!`, 'success');
+        }
+
+        // --- 8. VISTA 3: MONITOR FORNO / CUCINA (KDS) ---
+        function renderKDS() {
+            const grid = document.getElementById('kds-tickets-grid');
+            const filter = document.getElementById('kds-filter')?.value || 'active';
+
+            const filteredTickets = state.kdsTickets.filter(t => {
+                if (filter === 'active') return t.status === 'preparing';
+                if (filter === 'ready') return t.status === 'ready';
+                return t.status !== 'served';
+            });
+
+            if (filteredTickets.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-slate-200">
+                        <i data-lucide="check-circle-2" class="w-12 h-12 text-emerald-500 mx-auto mb-3"></i>
+                        <h3 class="text-lg font-extrabold text-slate-900">Nessuna comanda in coda</h3>
+                        <p class="text-sm text-slate-500">Il forno e la cucina sono in pari con gli ordini.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = filteredTickets.map(ticket => {
+                const elapsedMins = Math.floor((Date.now() - ticket.sentAt) / 60000);
+                const isUrgent = ticket.status === 'preparing' && elapsedMins >= 15;
+                const isWarning = ticket.status === 'preparing' && elapsedMins >= 8 && elapsedMins < 15;
+
+                let headerBg = 'bg-slate-900 text-white';
+                let cardBorder = 'border-slate-300';
+                let timerBadge = `<span class="bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg text-xs font-extrabold">${elapsedMins} min</span>`;
+
+                if (ticket.status === 'ready') {
+                    headerBg = 'bg-emerald-600 text-white';
+                    cardBorder = 'border-emerald-500';
+                    timerBadge = `<span class="bg-white text-emerald-800 px-2.5 py-1 rounded-lg text-xs font-extrabold">PRONTA</span>`;
+                } else if (isUrgent) {
+                    headerBg = 'bg-red-600 text-white';
+                    cardBorder = 'border-red-500 animate-urgent';
+                    timerBadge = `<span class="bg-white text-red-700 px-2.5 py-1 rounded-lg text-xs font-extrabold animate-pulse">⚠️ ${elapsedMins} min</span>`;
+                } else if (isWarning) {
+                    headerBg = 'bg-amber-500 text-slate-950';
+                    cardBorder = 'border-amber-400';
+                    timerBadge = `<span class="bg-slate-900 text-amber-400 px-2.5 py-1 rounded-lg text-xs font-extrabold">${elapsedMins} min</span>`;
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl shadow-md border-2 ${cardBorder} flex flex-col justify-between overflow-hidden">
+                        <div>
+                            <!-- Intestazione Ticket -->
+                            <div class="p-3.5 ${headerBg} flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] uppercase font-bold opacity-80 block">
+                                        ${ticket.isTakeaway ? '🛍️ ASPORTO' : '🍽️ SALA'} • Ore ${new Date(ticket.sentAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                    <h4 class="font-extrabold text-lg leading-tight">${ticket.targetLabel}</h4>
+                                </div>
+                                ${timerBadge}
+                            </div>
+
+                            <!-- Elenco Piatti del Ticket -->
+                            <div class="p-4 divide-y divide-slate-100">
+                                ${ticket.items.map(item => `
+                                    <div class="py-2.5 first:pt-0 last:pb-0">
+                                        <div class="flex items-start gap-2.5">
+                                            <span class="bg-slate-900 text-white font-extrabold text-sm w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
+                                                ${item.qty}x
+                                            </span>
+                                            <div class="flex-1">
+                                                <p class="font-extrabold text-slate-900 text-base leading-snug">${item.name}</p>
+                                                ${item.dough && item.dough !== 'Impasto Normale' ? `
+                                                    <span class="inline-block mt-1 px-2 py-0.5 rounded bg-purple-100 text-purple-900 text-xs font-extrabold uppercase">
+                                                        🌾 ${item.dough}
+                                                    </span>
+                                                ` : ''}
+                                                ${item.extras && item.extras.length ? `
+                                                    <p class="text-xs font-bold text-emerald-700 mt-1">+ ${item.extras.join(', ')}</p>
+                                                ` : ''}
+                                                ${item.removals && item.removals.length ? `
+                                                    <p class="text-xs font-extrabold text-red-600 mt-0.5">NO: ${item.removals.join(', ')}</p>
+                                                ` : ''}
+                                                ${item.notes ? `
+                                                    <p class="text-xs font-bold bg-amber-100 text-amber-950 px-2 py-1 rounded-lg mt-1 border border-amber-300">
+                                                        📝 ${item.notes}
+                                                    </p>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Azioni Stato Forno -->
+                        <div class="p-3 bg-slate-50 border-t border-slate-200 space-y-2">
+                            ${ticket.status === 'preparing' ? `
+                                <button onclick="advanceKdsTicket('${ticket.ticketId}', 'ready')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
+                                    <i data-lucide="bell-ring" class="w-4 h-4"></i> Segna PRONTA da Servire
+                                </button>
+                            ` : `
+                                <button onclick="advanceKdsTicket('${ticket.ticketId}', 'served')" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
+                                    <i data-lucide="check-check" class="w-4 h-4"></i> Consegnata al Tavolo / Ritirata
+                                </button>
+                            `}
+                            <button onclick="cancelKdsTicket('${ticket.ticketId}')" class="w-full py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Annulla Invio (Correggi in Comanda)
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function advanceKdsTicket(ticketId, newStatus) {
+            const ticket = state.kdsTickets.find(t => t.ticketId === ticketId);
+            if (!ticket) return;
+
+            ticket.status = newStatus;
+
+            // Aggiorna anche lo stato del tavolo corrispondente
+            const order = state.orders[ticket.orderId];
+            if (order) {
+                if (newStatus === 'ready') {
+                    order.status = 'served';
+                    playNotificationSound('ready');
+                    showToast(`🔔 Comanda PRONTA per ${ticket.targetLabel}!`, 'success');
+                }
+            }
+            saveState(true, 'KDS_UPDATE');
+            renderKDS();
+        }
+
+        function cancelKdsTicket(ticketId) {
+            const idx = state.kdsTickets.findIndex(t => t.ticketId === ticketId);
+            if (idx === -1) return;
+            const ticket = state.kdsTickets[idx];
+            const order = state.orders[ticket.orderId];
+
+            // Riporta gli articoli del ticket allo stato "Nuovo" (modificabile) nella comanda del tavolo
+            if (order && Array.isArray(ticket.items)) {
+                const ticketUids = new Set(ticket.items.map(i => i.uid));
+                order.items.forEach(item => {
+                    if (ticketUids.has(item.uid)) {
+                        item.sentToKitchen = false;
+                    }
+                });
+                const hasOtherActive = state.kdsTickets.some((t, i) => i !== idx && t.orderId === order.id && t.status !== 'served');
+                if (!hasOtherActive && order.type === 'table') {
+                    order.status = order.items.length > 0 ? 'waiting' : 'free';
+                }
+            }
+
+            state.kdsTickets.splice(idx, 1);
+            saveState(true, 'KDS_CANCEL');
+            renderKDS();
+            showToast(`Invio annullato per ${ticket.targetLabel}: ora puoi correggere la comanda!`, 'info');
+        }
+
+        function advanceKdsTicket(ticketId, newStatus) {
+            const ticket = state.kdsTickets.find(t => t.ticketId === ticketId);
+            if (!ticket) return;
+
+            ticket.status = newStatus;
+
+            // Aggiorna anche lo stato del tavolo corrispondente
+            const order = state.orders[ticket.orderId];
+            if (order) {
+                if (newStatus === 'ready') {
+                    order.status = 'served';
+                    playNotificationSound('ready');
+                    showToast(`🔔 Comanda PRONTA per ${ticket.targetLabel}!`, 'success');
+                }
+            }
+            saveState(true, 'KDS_UPDATE');
+            renderKDS();
+        }
+
+        // --- 9. VISTA 4: CASSA & INCASSO ---
+        function renderCassa() {
+            // Calcola KPI
+            const totalRevenue = state.closedSales.reduce((s, c) => s + c.finalTotal, 0);
+            const cashTotal = state.closedSales.filter(c => c.method === 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
+            const posTotal = state.closedSales.filter(c => c.method !== 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
+            const openOrders = Object.values(state.orders).filter(o => o.items.length > 0);
+            const pendingRevenue = openOrders.reduce((s, o) => s + calculateOrderTotal(o), 0);
+
+            document.getElementById('kpi-total-revenue').textContent = formatEuro(totalRevenue);
+            const breakdownEl = document.getElementById('kpi-methods-breakdown');
+            if (breakdownEl) {
+                breakdownEl.textContent = `Contanti: ${formatEuro(cashTotal)} • POS/Digitale: ${formatEuro(posTotal)}`;
+            }
+            document.getElementById('kpi-closed-orders').textContent = state.closedSales.length;
+            document.getElementById('kpi-open-tables').textContent = openOrders.length;
+            document.getElementById('kpi-pending-revenue').textContent = formatEuro(pendingRevenue);
+
+            // Lista tavoli/asporti aperti
+            const openListEl = document.getElementById('cassa-open-list');
+            if (openOrders.length === 0) {
+                openListEl.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center">Nessun tavolo o asporto con articoli da saldare.</p>`;
+                state.selectedCheckoutId = null;
+            } else {
+                if (!state.selectedCheckoutId || !openOrders.find(o => o.id === state.selectedCheckoutId)) {
+                    state.selectedCheckoutId = openOrders[0].id;
+                    state.checkoutDiscount = 0;
+                    state.checkoutSplit = openOrders[0].covers || 1;
+                }
+
+                openListEl.innerHTML = openOrders.map(o => {
+                    const isSelected = o.id === state.selectedCheckoutId;
+                    const tot = calculateOrderTotal(o);
+                    return `
+                        <button onclick="selectCheckoutOrder('${o.id}')" class="w-full p-3.5 rounded-xl border-2 text-left transition flex items-center justify-between ${isSelected ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}">
+                            <div>
+                                <span class="font-extrabold text-slate-900 block">${o.type === 'table' ? `Tavolo ${o.number}` : `Asporto: ${o.customerName}`}</span>
+                                <span class="text-xs text-slate-500">${o.items.reduce((s, i) => s + i.qty, 0)} articoli ${o.type === 'table' ? `• ${o.covers} coperti` : ''}</span>
+                            </div>
+                            <span class="font-extrabold text-base text-slate-900">${formatEuro(tot)}</span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            renderCheckoutPanel();
+            renderSalesHistory();
+            lucide.createIcons();
+        }
+
+        function selectCheckoutOrder(orderId) {
+            state.selectedCheckoutId = orderId;
+            const order = state.orders[orderId];
+            state.checkoutDiscount = 0;
+            state.checkoutSplit = order && order.type === 'table' ? Math.max(1, order.covers) : 1;
+            renderCassa();
+        }
+
+        function renderCheckoutPanel() {
+            const panel = document.getElementById('cassa-checkout-panel');
+            const order = state.orders[state.selectedCheckoutId];
+
+            if (!order || order.items.length === 0) {
+                panel.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center py-12 text-center text-slate-400">
+                        <i data-lucide="receipt" class="w-12 h-12 mb-2 opacity-40"></i>
+                        <p class="font-bold text-slate-600">Seleziona un tavolo aperto a sinistra</p>
+                        <p class="text-xs">Potrai visualizzare il preconto, dividere alla romana e chiudere il tavolo.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const subtotal = calculateOrderTotal(order);
+            const rawDiscount = Math.max(0, Number(state.checkoutDiscount) || 0);
+            const discountAmount = state.checkoutDiscountType === 'percent'
+                ? Math.min(subtotal, subtotal * (Math.min(100, rawDiscount) / 100))
+                : Math.min(subtotal, rawDiscount);
+            const finalTotal = Math.max(0, subtotal - discountAmount);
+            const perPerson = finalTotal / Math.max(1, state.checkoutSplit);
+
+            const methods = ['Contanti', 'Carta / POS', 'Satispay'];
+
+            panel.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-brand-600">RIEPILOGO CONTO</span>
+                            <h3 class="text-xl font-extrabold text-slate-900">${order.type === 'table' ? `Tavolo ${order.number}` : `Asporto: ${order.customerName}`}</h3>
+                        </div>
+                        <button onclick="openOrderForTable('${order.id}')" class="text-xs font-bold text-brand-600 hover:underline">
+                            + Aggiungi articoli
+                        </button>
+                    </div>
+
+                    <!-- Righe scontrino -->
+                    <div class="max-h-48 overflow-y-auto divide-y divide-slate-100 text-sm bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        ${order.items.map(i => `
+                            <div class="py-1.5 flex justify-between">
+                                <span><strong>${i.qty}x</strong> ${i.name} ${i.dough && i.dough !== 'Impasto Normale' ? `(${i.dough})` : ''}</span>
+                                <span class="font-bold">${formatEuro(i.unitPrice * i.qty)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Sconto & Divisione Alla Romana -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-xs font-bold uppercase text-slate-500">Sconto</label>
+                                <div class="flex rounded-lg overflow-hidden border border-slate-300 text-[11px] font-extrabold">
+                                    <button type="button" onclick="setCheckoutDiscountType('euro')" class="px-2 py-0.5 ${state.checkoutDiscountType === 'euro' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'}">€</button>
+                                    <button type="button" onclick="setCheckoutDiscountType('percent')" class="px-2 py-0.5 ${state.checkoutDiscountType === 'percent' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'}">%</button>
+                                </div>
+                            </div>
+                            <input type="number" step="0.50" min="0" value="${state.checkoutDiscount}" oninput="updateCheckoutDiscount(this.value)" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-sm">
+                        </div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Dividi "Alla Romana"</label>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <button onclick="changeCheckoutSplit(-1)" class="w-7 h-7 rounded bg-white border border-slate-300 font-bold">-</button>
+                                    <span class="font-extrabold text-sm">${state.checkoutSplit} pers.</span>
+                                    <button onclick="changeCheckoutSplit(1)" class="w-7 h-7 rounded bg-white border border-slate-300 font-bold">+</button>
+                                </div>
+                                <span class="font-extrabold text-brand-600 text-sm">${formatEuro(perPerson)} / cad</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metodo di Pagamento -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-2">Metodo di Pagamento</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            ${methods.map(m => `
+                                <button onclick="selectPaymentMethod('${m}')" class="py-2.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition ${state.checkoutPaymentMethod === m ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                                    ${m}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Totale Finale & Chiusura -->
+                    <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-slate-500 block">Totale da Incassare</span>
+                            <span class="text-3xl font-extrabold text-emerald-600">${formatEuro(finalTotal)}</span>
+                        </div>
+                        <button onclick="closeAndSettleOrder()" class="py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-base shadow-lg transition flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle" class="w-5 h-5"></i> Incassa & Libera Tavolo
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateCheckoutDiscount(val) {
+            state.checkoutDiscount = parseFloat(val) || 0;
+            renderCheckoutPanel();
+        }
+
+        function setCheckoutDiscountType(type) {
+            state.checkoutDiscountType = type;
+            state.checkoutDiscount = 0;
+            renderCheckoutPanel();
+        }
+
+        function changeCheckoutSplit(delta) {
+            state.checkoutSplit = Math.max(1, state.checkoutSplit + delta);
+            renderCheckoutPanel();
+        }
+
+        function selectPaymentMethod(method) {
+            state.checkoutPaymentMethod = method;
+            renderCheckoutPanel();
+        }
+
+        function closeAndSettleOrder() {
+            const order = state.orders[state.selectedCheckoutId];
+            if (!order) return;
+
+            const subtotal = calculateOrderTotal(order);
+            const rawDiscount = Math.max(0, Number(state.checkoutDiscount) || 0);
+            const discount = state.checkoutDiscountType === 'percent'
+                ? Math.min(subtotal, subtotal * (Math.min(100, rawDiscount) / 100))
+                : Math.min(subtotal, rawDiscount);
+            const finalTotal = Math.max(0, subtotal - discount);
+
+            const saleRecord = {
+                id: 'SALE_' + Date.now(),
+                closedAt: Date.now(),
+                targetName: order.type === 'table' ? `Tavolo ${order.number}` : `Asporto: ${order.customerName}`,
+                method: state.checkoutPaymentMethod,
+                discount: discount,
+                finalTotal: finalTotal
+            };
+
+            // Registra nello storico serata
+            state.closedSales.unshift(saleRecord);
+
+            // Chiudi eventuali ticket KDS rimasti aperti per questo ordine
+            state.kdsTickets.forEach(t => {
+                if (t.orderId === order.id) t.status = 'served';
+            });
+
+            // Resetta il tavolo o rimuovi l'asporto
+            if (order.type === 'table') {
+                order.items = [];
+                order.status = 'free';
+                order.createdAt = null;
+            } else {
+                delete state.orders[order.id];
+                if (state.selectedOrderId === order.id) state.selectedOrderId = 'T1';
+            }
+
+            state.selectedCheckoutId = null;
+            state.checkoutDiscount = 0;
+
+            saveState(true, 'SALE_CLOSED', { saleRecord });
+            renderCassa();
+            showToast(`Incassati ${formatEuro(finalTotal)} (${state.checkoutPaymentMethod})!`, 'success');
+        }
+
+        function renderSalesHistory() {
+            const tbody = document.getElementById('cassa-history-table');
+            if (state.closedSales.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Nessun conto saldato finora.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = state.closedSales.map(s => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-medium text-slate-500">${new Date(s.closedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-900">${s.targetName}</td>
+                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">${s.method}</span></td>
+                    <td class="py-2.5 px-3 text-slate-500">${s.discount > 0 ? '-' + formatEuro(s.discount) : '—'}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold text-emerald-600">${formatEuro(s.finalTotal)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // --- 10. VISTA 5: GESTIONE MENU ---
+        function renderManageMenu() {
+            const container = document.getElementById('manage-menu-list');
+            container.innerHTML = state.menu.map(item => `
+                <div class="bg-white p-4 rounded-2xl border ${item.available ? 'border-slate-200' : 'border-red-200 bg-red-50/30'} shadow-sm flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase text-slate-400">${item.category}</span>
+                            <span class="font-extrabold text-brand-600">${formatEuro(item.price)}</span>
+                        </div>
+                        <h4 class="font-extrabold text-slate-900 text-base mt-1">${item.name}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">${item.desc || 'Nessuna descrizione'}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
+                        <button onclick="toggleMenuAvailability('${item.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${item.available ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-red-100 text-red-800 hover:bg-red-200'}">
+                            ${item.available ? '● Disponibile' : '✕ Esaurito'}
+                        </button>
+                        <div class="flex items-center gap-1">
+                            <button onclick="openMenuModal('${item.id}')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700" title="Modifica">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteMenuItem('${item.id}')" class="p-2 rounded-xl bg-slate-100 hover:bg-red-100 text-red-600" title="Elimina">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function toggleMenuAvailability(id) {
+            const item = state.menu.find(m => m.id === id);
+            if (!item) return;
+            item.available = !item.available;
+            saveState(true, 'MENU_UPDATE');
+            renderManageMenu();
+            showToast(`${item.name}: ${item.available ? 'Disponibile' : 'Segnato come Esaurito'}`, 'info');
+        }
+
+        function openMenuModal(id = null) {
+            const heading = document.getElementById('menu-modal-heading');
+            const editIdInput = document.getElementById('edit-menu-id');
+            const nameInput = document.getElementById('menu-item-name');
+            const catInput = document.getElementById('menu-item-cat');
+            const priceInput = document.getElementById('menu-item-price');
+            const descInput = document.getElementById('menu-item-desc');
+
+            if (id) {
+                const item = state.menu.find(m => m.id === id);
+                if (!item) return;
+                heading.textContent = 'Modifica Prodotto';
+                editIdInput.value = item.id;
+                nameInput.value = item.name;
+                catInput.value = item.category;
+                priceInput.value = item.price;
+                descInput.value = item.desc || '';
+            } else {
+                heading.textContent = 'Nuovo Prodotto';
+                editIdInput.value = '';
+                nameInput.value = '';
+                catInput.value = 'Pizze Classiche';
+                priceInput.value = '';
+                descInput.value = '';
+            }
+
+            document.getElementById('menu-item-modal').classList.remove('hidden');
+            setTimeout(() => nameInput.focus(), 100);
+        }
+
+        function closeMenuModal() {
+            document.getElementById('menu-item-modal').classList.add('hidden');
+        }
+
+        function saveMenuItem() {
+            const editId = document.getElementById('edit-menu-id').value.trim();
+            const name = document.getElementById('menu-item-name').value.trim();
+            const category = document.getElementById('menu-item-cat').value;
+            const price = parseFloat(document.getElementById('menu-item-price').value);
+            const desc = document.getElementById('menu-item-desc').value.trim();
+
+            if (!name || isNaN(price) || price < 0) {
+                showToast('Inserisci un nome valido e un prezzo corretto', 'warning');
+                return;
+            }
+
+            if (editId) {
+                const item = state.menu.find(m => m.id === editId);
+                if (item) {
+                    item.name = name;
+                    item.category = category;
+                    item.price = price;
+                    item.desc = desc;
+                    showToast(`${name} aggiornato!`, 'success');
+                }
+            } else {
+                state.menu.push({
+                    id: 'm_' + Date.now(),
+                    name,
+                    category,
+                    price,
+                    desc,
+                    available: true
+                });
+                showToast(`${name} aggiunto al menu!`, 'success');
+            }
+
+            saveState(true, 'MENU_UPDATE');
+            closeMenuModal();
+            renderManageMenu();
+        }
+
+        function deleteMenuItem(id) {
+            state.menu = state.menu.filter(m => m.id !== id);
+            saveState(true, 'MENU_UPDATE');
+            renderManageMenu();
+            showToast('Prodotto rimosso dal listino', 'info');
+        }
+
+        // --- 10A. IMPORTAZIONE MENU DA PDF (PDF.js lato client) ---
+        function openPdfImportModal() {
+            pdfParsedItems = [];
+            document.getElementById('pdf-file-input').value = '';
+            document.getElementById('pdf-preview-wrapper').classList.add('hidden');
+            document.getElementById('pdf-import-status').classList.add('hidden');
+            document.getElementById('pdf-confirm-btn').disabled = true;
+            document.getElementById('pdf-import-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePdfImportModal() {
+            document.getElementById('pdf-import-modal').classList.add('hidden');
+        }
+
+        function detectCategoryFromLine(line) {
+            const lower = line.toLowerCase();
+            if (lower.includes('classic') || lower.includes('tradizional') || lower.includes('rosse') || lower.includes('bianche')) return 'Pizze Classiche';
+            if (lower.includes('special') || lower.includes('gourmet') || lower.includes('contemporane') || lower.includes('chef')) return 'Pizze Speciali';
+            if (lower.includes('fritt') || lower.includes('antipast') || lower.includes('stuzzich') || lower.includes('bruschett')) return 'Fritti & Antipasti';
+            if (lower.includes('bevand') || lower.includes('bibit') || lower.includes('birr') || lower.includes('vin') || lower.includes('acqua') || lower.includes('drink')) return 'Bevande';
+            if (lower.includes('dolc') || lower.includes('dessert') || lower.includes('tiramis')) return 'Dolci';
+            return null;
+        }
+
+        async function handlePdfFileSelected(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('pdf-import-status');
+            statusEl.className = 'p-3.5 rounded-xl text-xs font-bold border bg-slate-100 border-slate-300 text-slate-700';
+            statusEl.textContent = `⏳ Lettura di "${file.name}" in corso...`;
+            statusEl.classList.remove('hidden');
+
+            try {
+                if (!window.pdfjsLib) {
+                    throw new Error('Libreria PDF.js non caricata. Verifica la connessione internet.');
+                }
+
+                if (file.size === 0) {
+                    throw new Error('Il file selezionato è vuoto.');
+                }
+
+                const arrayBuffer = await file.arrayBuffer();
+                const uint8Array = new Uint8Array(arrayBuffer);
+
+                // Verifica firma "%PDF-" nei primi 1024 byte prima di passarlo a PDF.js
+                const headerBytes = uint8Array.slice(0, Math.min(1024, uint8Array.length));
+                const headerText = String.fromCharCode.apply(null, headerBytes);
+                if (!headerText.includes('%PDF-')) {
+                    throw new Error('Il file non è un PDF valido (firma %PDF- mancante). Verifica di non aver selezionato un\'immagine o un documento rinominato in .pdf.');
+                }
+
+                const pdf = await pdfjsLib.getDocument({ data: uint8Array }).promise;
+                const lines = [];
+
+                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+                    const textContent = await page.getTextContent();
+                    const rowMap = new Map();
+
+                    textContent.items.forEach(item => {
+                        const y = Math.round(item.transform[5] / 4) * 4;
+                        if (!rowMap.has(y)) rowMap.set(y, []);
+                        rowMap.get(y).push({ x: item.transform[4], str: item.str });
+                    });
+
+                    const sortedYs = Array.from(rowMap.keys()).sort((a, b) => b - a);
+                    sortedYs.forEach(y => {
+                        const lineText = rowMap.get(y)
+                            .sort((a, b) => a.x - b.x)
+                            .map(part => part.str.trim())
+                            .filter(Boolean)
+                            .join(' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                        if (lineText) lines.push(lineText);
+                    });
+                }
+
+                pdfParsedItems = parseMenuLinesFromPdf(lines);
+
+                if (pdfParsedItems.length === 0) {
+                    statusEl.className = 'p-3.5 rounded-xl text-xs font-bold border bg-amber-50 border-amber-300 text-amber-900';
+                    statusEl.textContent = '⚠️ Nessun piatto con prezzo riconosciuto. Assicurati che il PDF contenga testo selezionabile (non una foto/scansione).';
+                    document.getElementById('pdf-preview-wrapper').classList.add('hidden');
+                    document.getElementById('pdf-confirm-btn').disabled = true;
+                    return;
+                }
+
+                statusEl.className = 'p-3.5 rounded-xl text-xs font-bold border bg-emerald-50 border-emerald-300 text-emerald-900';
+                statusEl.textContent = `✅ Letti ${pdf.numPages} pag. del PDF. Controlla e modifica qui sotto i ${pdfParsedItems.length} piatti rilevati prima di importare.`;
+                renderPdfPreviewTable();
+                document.getElementById('pdf-preview-wrapper').classList.remove('hidden');
+                document.getElementById('pdf-confirm-btn').disabled = false;
+            } catch (err) {
+                console.warn('Lettura PDF interrotta:', err);
+                const msg = (err && (err.name === 'InvalidPDFException' || /invalid pdf structure/i.test(err.message || '')))
+                    ? 'Struttura PDF non valida o file danneggiato. Prova a ri-esportare il menu come PDF (es. "Stampa → Salva come PDF").'
+                    : (err.message || 'formato non supportato.');
+                statusEl.className = 'p-3.5 rounded-xl text-xs font-bold border bg-red-50 border-red-300 text-red-900';
+                statusEl.textContent = '❌ Errore durante la lettura del PDF: ' + msg;
+                document.getElementById('pdf-preview-wrapper').classList.add('hidden');
+                document.getElementById('pdf-confirm-btn').disabled = true;
+            }
+        }
+
+        function parseMenuLinesFromPdf(lines) {
+            const items = [];
+            let currentCategory = 'Pizze Classiche';
+            const priceRegex = /(?:€\s*)?(\d{1,3}[.,]\d{2})\s*€?/;
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const match = line.match(priceRegex);
+
+                if (!match) {
+                    const detectedCat = detectCategoryFromLine(line);
+                    if (detectedCat && line.length <= 45) {
+                        currentCategory = detectedCat;
+                    } else if (items.length > 0 && line.length > 4 && line.length <= 120 && !items[items.length - 1].desc && !/pagina|page/i.test(line)) {
+                        items[items.length - 1].desc = line;
+                    }
+                    continue;
+                }
+
+                const priceVal = parseFloat(match[1].replace(',', '.'));
+                if (isNaN(priceVal) || priceVal <= 0 || priceVal > 200) continue;
+
+                const beforePrice = line.slice(0, match.index).replace(/[.\-–•_€]+$/g, '').trim();
+                let name = beforePrice;
+                let desc = '';
+
+                if (beforePrice.includes(' - ')) {
+                    const parts = beforePrice.split(' - ');
+                    name = parts[0].trim();
+                    desc = parts.slice(1).join(' - ').trim();
+                } else if (beforePrice.includes(':')) {
+                    const parts = beforePrice.split(':');
+                    name = parts[0].trim();
+                    desc = parts.slice(1).join(':').trim();
+                }
+
+                if (!name || name.length < 2) continue;
+
+                items.push({
+                    selected: true,
+                    name,
+                    category: currentCategory,
+                    price: priceVal,
+                    desc
+                });
+            }
+            return items;
+        }
+
+        function renderPdfPreviewTable() {
+            const tbody = document.getElementById('pdf-preview-tbody');
+            const countEl = document.getElementById('pdf-parsed-count');
+            const categories = ['Pizze Classiche', 'Pizze Speciali', 'Fritti & Antipasti', 'Bevande', 'Dolci'];
+
+            const selectedCount = pdfParsedItems.filter(i => i.selected).length;
+            countEl.textContent = `${selectedCount} / ${pdfParsedItems.length} piatti selezionati`;
+
+            tbody.innerHTML = pdfParsedItems.map((item, idx) => `
+                <tr class="${item.selected ? 'bg-white' : 'bg-slate-50 opacity-50'}">
+                    <td class="p-2 text-center">
+                        <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="updatePdfItem(${idx}, 'selected', this.checked)" class="w-4 h-4 accent-brand-600 cursor-pointer">
+                    </td>
+                    <td class="p-2">
+                        <input type="text" value="${item.name.replace(/"/g, '&quot;')}" onchange="updatePdfItem(${idx}, 'name', this.value)" class="w-full px-2 py-1 border border-slate-300 rounded-lg font-bold">
+                    </td>
+                    <td class="p-2">
+                        <select onchange="updatePdfItem(${idx}, 'category', this.value)" class="w-full px-2 py-1 border border-slate-300 rounded-lg font-semibold">
+                            ${categories.map(c => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <input type="number" step="0.50" min="0" value="${item.price.toFixed(2)}" onchange="updatePdfItem(${idx}, 'price', parseFloat(this.value) || 0)" class="w-full px-2 py-1 border border-slate-300 rounded-lg font-bold text-right">
+                    </td>
+                    <td class="p-2">
+                        <input type="text" value="${(item.desc || '').replace(/"/g, '&quot;')}" onchange="updatePdfItem(${idx}, 'desc', this.value)" placeholder="Ingredienti..." class="w-full px-2 py-1 border border-slate-300 rounded-lg text-slate-600">
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updatePdfItem(index, field, value) {
+            if (!pdfParsedItems[index]) return;
+            pdfParsedItems[index][field] = value;
+            if (field === 'selected') renderPdfPreviewTable();
+        }
+
+        function toggleSelectAllPdfItems(flag) {
+            pdfParsedItems.forEach(item => item.selected = flag);
+            renderPdfPreviewTable();
+        }
+
+        function confirmPdfImport() {
+            const toImport = pdfParsedItems.filter(i => i.selected && i.name.trim() && i.price >= 0);
+            if (toImport.length === 0) {
+                showToast('Seleziona almeno un piatto valido da importare', 'warning');
+                return;
+            }
+
+            const mode = document.querySelector('input[name="pdf-import-mode"]:checked')?.value || 'append';
+            const mapped = toImport.map((item, idx) => ({
+                id: 'pdf_' + Date.now() + '_' + idx,
+                name: item.name.trim(),
+                category: item.category,
+                price: Number(item.price),
+                desc: (item.desc || '').trim(),
+                available: true
+            }));
+
+            if (mode === 'replace') {
+                state.menu = mapped;
+            } else {
+                state.menu = [...state.menu, ...mapped];
+            }
+
+            saveState(true, 'MENU_UPDATE');
+            closePdfImportModal();
+            renderManageMenu();
+            showToast(`${mapped.length} piatti importati dal PDF con successo!`, 'success');
+        }
+
+        // --- 10B. VISTA 6: IMPOSTAZIONI SYNC & GOOGLE APPS SCRIPT ---
+        function renderSyncSettingsView() {
+            const urlInput = document.getElementById('sync-script-url');
+            const stationInput = document.getElementById('sync-station-name');
+            const intervalSelect = document.getElementById('sync-interval-select');
+            const autoToggle = document.getElementById('sync-auto-toggle');
+            const tableCountInput = document.getElementById('sync-table-count');
+            const deviceBadge = document.getElementById('sync-device-badge');
+
+            if (urlInput) urlInput.value = state.syncConfig.scriptUrl || '';
+            if (stationInput) stationInput.value = state.syncConfig.stationName || 'Tablet Sala';
+            if (intervalSelect) intervalSelect.value = String(state.syncConfig.intervalMs || 5000);
+            if (autoToggle) autoToggle.checked = Boolean(state.syncConfig.autoSync);
+            if (tableCountInput) tableCountInput.value = state.tableCount || 12;
+            if (deviceBadge) deviceBadge.textContent = `Postazione: ${state.syncConfig.stationName || 'Tablet Sala'}`;
+
+            updateSyncStatusUI(state.syncConfig.scriptUrl ? 'synced' : 'local');
+        }
+
+        function saveSyncSettings() {
+            const url = document.getElementById('sync-script-url').value.trim();
+            const station = document.getElementById('sync-station-name').value.trim() || 'Tablet Sala';
+            const intervalMs = parseInt(document.getElementById('sync-interval-select').value, 10) || 5000;
+            const autoSync = document.getElementById('sync-auto-toggle').checked;
+            const newTableCount = Math.max(4, Math.min(40, parseInt(document.getElementById('sync-table-count').value, 10) || 12));
+
+            if (url && !url.startsWith('https://script.google.com/')) {
+                showToast('L\'URL deve iniziare con https://script.google.com/', 'warning');
+                return;
+            }
+
+            state.syncConfig.scriptUrl = url;
+            state.syncConfig.stationName = station;
+            state.syncConfig.intervalMs = intervalMs;
+            state.syncConfig.autoSync = autoSync;
+            state.tableCount = newTableCount;
+
+            // Assicura che esistano tutti i tavoli fino a newTableCount
+            for (let i = 1; i <= newTableCount; i++) {
+                const tid = `T${i}`;
+                if (!state.orders[tid]) {
+                    state.orders[tid] = {
+                        id: tid,
+                        type: 'table',
+                        number: i,
+                        name: `Tavolo ${i}`,
+                        covers: 2,
+                        status: 'free',
+                        items: [],
+                        createdAt: null
+                    };
+                }
+            }
+
+            saveState(false);
+            setupSyncLoop();
+            renderSyncSettingsView();
+            showToast('Impostazioni di sincronizzazione salvate!', 'success');
+        }
+
+        async function testAppsScriptConnection() {
+            const url = document.getElementById('sync-script-url').value.trim();
+            const feedback = document.getElementById('sync-test-feedback');
+            const btn = document.getElementById('test-conn-btn');
+
+            if (!url) {
+                feedback.className = 'p-3.5 rounded-xl text-xs font-bold border bg-amber-50 border-amber-300 text-amber-900';
+                feedback.textContent = '⚠️ Inserisci prima l\'URL della Web App Google Apps Script nel campo qui sopra.';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            feedback.className = 'p-3.5 rounded-xl text-xs font-bold border bg-slate-100 border-slate-300 text-slate-700';
+            feedback.textContent = '⏳ Verifica connessione con Google Apps Script in corso...';
+            feedback.classList.remove('hidden');
+
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}test=1&t=${Date.now()}`);
+                const data = await res.json();
+
+                if (data && data.ok) {
+                    feedback.className = 'p-3.5 rounded-xl text-xs font-bold border bg-emerald-50 border-emerald-300 text-emerald-900';
+                    feedback.textContent = `✅ Connessione riuscita! Il Google Sheet risponde correttamente (${data.empty ? 'Foglio pronto e vuoto' : 'Dati attivi rilevati'}). Clicca su "Salva Impostazioni Sync".`;
+                    showToast('Connessione al Google Sheet verificata!', 'success');
+                } else {
+                    throw new Error(data?.error || 'Risposta inattesa');
+                }
+            } catch (err) {
+                feedback.className = 'p-3.5 rounded-xl text-xs font-bold border bg-red-50 border-red-300 text-red-900';
+                feedback.textContent = '❌ Connessione fallita. Verifica di aver pubblicato lo script come "App Web" con accesso impostato su "Chiunque" e di aver copiato l\'URL che termina con /exec.';
+                showToast('Test connessione fallito', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function pushFullStateToCloud() {
+            const url = (state.syncConfig.scriptUrl || '').trim();
+            if (!url) {
+                showToast('Configura e salva prima l\'URL del Google Sheet', 'warning');
+                return;
+            }
+            state.lastModifiedAt = Date.now();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            pushStateToGoogleSheet('FORCE_PUSH');
+            showToast('Invio completo dei dati al Google Sheet avviato...', 'info');
+        }
+
+        function toggleAppsScriptGuide() {
+            const box = document.getElementById('apps-script-guide-box');
+            const label = document.getElementById('guide-toggle-label');
+            if (!box) return;
+            const isHidden = box.classList.toggle('hidden');
+            if (label) {
+                label.textContent = isHidden ? 'Mostra Guida & Codice Google Apps Script' : 'Nascondi Guida & Codice Google Apps Script';
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('apps-script-code-area');
+            if (!textarea) return;
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Codice Google Apps Script copiato negli appunti!', 'success');
+            } catch (err) {
+                showToast('Seleziona il testo nel riquadro e copialo con Ctrl+C', 'warning');
+            }
+        }
+
+        // --- 11. DATI DEMO & RESET SERATA ---
+        function openSettingsModal() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function populateDemoIntoState() {
+            state.orders = createEmptyTables(state.tableCount);
+            state.kdsTickets = [];
+            state.closedSales = [
+                { id: 'S1', closedAt: Date.now() - 3600000, targetName: 'Tavolo 3', method: 'Carta / POS', discount: 0, finalTotal: 34.50 },
+                { id: 'S2', closedAt: Date.now() - 1800000, targetName: 'Asporto: Bianchi', method: 'Contanti', discount: 0.50, finalTotal: 22.00 }
+            ];
+
+            // Tavolo 2 occupato con ordine inviato al forno da 11 minuti
+            const t2Items = [
+                { uid: 'd_1', menuId: 'm1', name: 'Margherita', category: 'Pizze Classiche', unitPrice: 6.50, dough: 'Impasto Normale', extras: [], removals: [], notes: 'Ben cotta', qty: 2, sentToKitchen: true },
+                { uid: 'd_2', menuId: 'm3', name: 'Diavola', category: 'Pizze Classiche', unitPrice: 9.00, dough: 'Integrale', extras: [], removals: ['Senza Cipolla'], notes: '', qty: 1, sentToKitchen: true },
+                { uid: 'd_3', menuId: 'b4', name: 'Birra Artigianale Bionda 0.4L', category: 'Bevande', unitPrice: 5.50, dough: null, extras: [], removals: [], notes: '', qty: 3, sentToKitchen: true }
+            ];
+            state.orders['T2'].status = 'waiting';
+            state.orders['T2'].covers = 3;
+            state.orders['T2'].items = t2Items;
+            state.orders['T2'].createdAt = Date.now() - 11 * 60000;
+
+            state.kdsTickets.push({
+                ticketId: 'KDS_DEMO_1',
+                orderId: 'T2',
+                targetLabel: 'Tavolo 2',
+                isTakeaway: false,
+                sentAt: Date.now() - 11 * 60000,
+                status: 'preparing',
+                items: t2Items.filter(i => i.category !== 'Bevande')
+            });
+
+            // Tavolo 5 già servito
+            const t5Items = [
+                { uid: 'd_4', menuId: 's1', name: 'Bufalina DOP', category: 'Pizze Speciali', unitPrice: 11.50, dough: 'Senza Glutine', extras: [], removals: [], notes: 'Massima attenzione contaminazione', qty: 1, sentToKitchen: true },
+                { uid: 'd_5', menuId: 's4', name: 'Mortadella e Pistacchio', category: 'Pizze Speciali', unitPrice: 11.00, dough: 'Impasto Normale', extras: [], removals: [], notes: '', qty: 1, sentToKitchen: true },
+                { uid: 'd_6', menuId: 'b1', name: 'Acqua Naturale 0.75L', category: 'Bevande', unitPrice: 2.50, dough: null, extras: [], removals: [], notes: '', qty: 1, sentToKitchen: true }
+            ];
+            state.orders['T5'].status = 'served';
+            state.orders['T5'].covers = 2;
+            state.orders['T5'].items = t5Items;
+
+            // Asporto attivo
+            const taId = 'TA_DEMO_1';
+            const taItems = [
+                { uid: 'd_7', menuId: 'm5', name: 'Capricciosa', category: 'Pizze Classiche', unitPrice: 11.00, dough: 'Impasto Normale', extras: ['Salame Piccante'], removals: ['Senza Olive'], notes: 'Tagliata a spicchi', qty: 2, sentToKitchen: true },
+                { uid: 'd_8', menuId: 'f1', name: 'Supplì al Telefono (2 pz)', category: 'Fritti & Antipasti', unitPrice: 4.50, dough: null, extras: [], removals: [], notes: '', qty: 2, sentToKitchen: true }
+            ];
+            state.orders[taId] = {
+                id: taId,
+                type: 'takeaway',
+                name: 'Asporto: Verdi Luca',
+                customerName: 'Verdi Luca',
+                pickupTime: '20:30',
+                phone: '340 9876543',
+                covers: 0,
+                status: 'waiting',
+                items: taItems,
+                createdAt: Date.now() - 4 * 60000
+            };
+
+            state.kdsTickets.push({
+                ticketId: 'KDS_DEMO_2',
+                orderId: taId,
+                targetLabel: 'Asporto: Verdi Luca (20:30)',
+                isTakeaway: true,
+                sentAt: Date.now() - 4 * 60000,
+                status: 'preparing',
+                items: taItems
+            });
+        }
+
+        function loadDemoData() {
+            populateDemoIntoState();
+            saveState();
+            closeSettingsModal();
+            switchTab(state.currentTab);
+            showToast('Dati demo caricati con successo!', 'success');
+        }
+
+        function resetNightData() {
+            state.orders = createEmptyTables(state.tableCount);
+            state.kdsTickets = [];
+            state.closedSales = [];
+            state.selectedOrderId = 'T1';
+            state.selectedCheckoutId = null;
+            saveState(true, 'RESET_NIGHT');
+            closeSettingsModal();
+            switchTab(state.currentTab);
+            showToast('Serata azzerata: tutti i tavoli sono liberi', 'info');
+        }
+
+        // Avvio al caricamento pagina
+        function setupPwaManifest() {
+            const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E";
+            const manifest = {
+                name: 'ErPizzettapp-Gestionale',
+                short_name: 'ErPizzettapp',
+                start_url: './',
+                display: 'standalone',
+                background_color: '#0f172a',
+                theme_color: '#ea580c',
+                icons: [
+                    { src: iconSvg, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconSvg, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = URL.createObjectURL(blob);
+            document.head.appendChild(link);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPwaManifest();
+            initApp();
+        });
+    </script>
+</body>
+</html>
