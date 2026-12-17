@@ -1,4 +1,12 @@
 <title>ErPizzettapp-Gestionale - Gestione Comande Pizzeria</title>
+    <!-- Impostazioni PWA / Icona App per Smartphone (Android & iOS) -->
+    <meta name="theme-color" content="#ea580c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ErPizzettapp">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -1112,6 +1120,8 @@ function jsonResponse_(obj) {
         // Variabili runtime per gestione polling e stato rete
         let syncTimerId = null;
         let isSyncingNow = false;
+        let pendingSyncPush = false;
+        let lastSyncSuccessTime = null;
         // Stato temporaneo importazione PDF
         let pdfParsedItems = [];
 
@@ -1416,55 +1426,6 @@ function jsonResponse_(obj) {
             else if (state.currentTab === 'kds') renderKDS();
             else if (state.currentTab === 'cassa') renderCassa();
             else if (state.currentTab === 'menu') renderManageMenu();
-        }
-
-        function createEmptyTables() {
-            const tables = {};
-            for (let i = 1; i <= 12; i++) {
-                const id = `T${i}`;
-                tables[id] = {
-                    id: id,
-                    type: 'table',
-                    number: i,
-                    name: `Tavolo ${i}`,
-                    covers: 2,
-                    status: 'free', // 'free' | 'waiting' | 'served'
-                    items: [], // { uid, menuId, name, category, basePrice, dough, extras, removals, notes, qty, sentToKitchen }
-                    createdAt: null
-                };
-            }
-            return tables;
-        }
-
-        function loadState() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    state = { ...state, ...parsed };
-                    if (!state.menu || state.menu.length === 0) state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
-                    if (!state.orders || Object.keys(state.orders).length === 0) state.orders = createEmptyTables();
-                } else {
-                    state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
-                    state.orders = createEmptyTables();
-                    // Carica dati demo al primo avvio per mostrare subito le funzionalità
-                    populateDemoIntoState();
-                    saveState();
-                }
-            } catch (e) {
-                console.error('Errore lettura localStorage:', e);
-                state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
-                state.orders = createEmptyTables();
-            }
-        }
-
-        function saveState() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                updateHeaderBadges();
-            } catch (e) {
-                console.error('Errore salvataggio localStorage:', e);
-            }
         }
 
         // --- 4. AUDIO & NOTIFICHE VISIVE ---
@@ -3248,7 +3209,31 @@ function jsonResponse_(obj) {
         }
 
         // Avvio al caricamento pagina
-        window.addEventListener('DOMContentLoaded', initApp);
+        function setupPwaManifest() {
+            const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ea580c'/%3E%3Cpath d='M256 96c-48 80-128 136-128 224 0 70.7 57.3 128 128 128s128-57.3 128-128c0-88-80-144-128-224z' fill='%23fff7ed'/%3E%3Cpath d='M256 192c-24 40-64 68-64 112 0 35.3 28.7 64 64 64s64-28.7 64-64c0-44-40-72-64-112z' fill='%23f97316'/%3E%3Ccircle cx='256' cy='316' r='22' fill='%237c2d12'/%3E%3C/svg%3E";
+            const manifest = {
+                name: 'ErPizzettapp-Gestionale',
+                short_name: 'ErPizzettapp',
+                start_url: './',
+                display: 'standalone',
+                background_color: '#0f172a',
+                theme_color: '#ea580c',
+                icons: [
+                    { src: iconSvg, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconSvg, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = URL.createObjectURL(blob);
+            document.head.appendChild(link);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPwaManifest();
+            initApp();
+        });
     </script>
 </body>
 </html>
