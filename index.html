@@ -144,6 +144,10 @@
                     <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
                     <span>Cucina: <strong id="header-kds-cucina-count" class="text-sky-400">0</strong></span>
                 </button>
+                <button onclick="openKdsStation('sala')" class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Sala: <strong id="header-kds-sala-count" class="text-emerald-400">0</strong></span>
+                </button>
 
                 <button id="sound-toggle-btn" onclick="toggleSound()" title="Attiva/Disattiva suoni forno" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
                     <i data-lucide="volume-2" class="w-5 h-5" id="sound-icon"></i>
@@ -267,7 +271,7 @@
                                 <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
                                     <span class="text-xs font-semibold text-slate-600">Cop.:</span>
                                     <button onclick="changeCovers(-1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">-</button>
-                                    <span id="comanda-covers" class="font-extrabold text-sm w-6 text-center">2</span>
+                                    <span id="comanda-covers" class="font-extrabold text-sm w-6 text-center">0</span>
                                     <button onclick="changeCovers(1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">+</button>
                                 </div>
                             </div>
@@ -316,7 +320,7 @@
                     <h2 class="text-lg sm:text-2xl font-extrabold flex items-center gap-2">
                         <i data-lucide="flame" class="w-5 h-5 sm:w-6 sm:h-6 text-brand-500"></i> Monitor Forno & Cucina
                     </h2>
-                    <p class="text-xs sm:text-sm text-slate-400">Pizze al Forno • Fritti/Tegamini in Cucina</p>
+                    <p class="text-xs sm:text-sm text-slate-400">Pizze al Forno • Fritti/Tegamini in Cucina • Bibite, Amari & Dolci in Sala</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs font-extrabold">
@@ -326,6 +330,9 @@
                         </button>
                         <button type="button" onclick="setKdsStation('cucina')" id="kds-station-cucina" class="kds-station-btn px-3 py-2 rounded-lg transition flex items-center gap-1.5">
                             🍟 Cucina <span id="kds-tab-cucina-count" class="bg-sky-400 text-slate-950 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
+                        </button>
+                        <button type="button" onclick="setKdsStation('sala')" id="kds-station-sala" class="kds-station-btn px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                            🥂 Sala <span id="kds-tab-sala-count" class="bg-emerald-400 text-slate-950 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
                         </button>
                     </div>
                     <select id="kds-filter" onchange="renderKDS()" class="bg-slate-800 border border-slate-700 text-white text-sm font-semibold rounded-xl px-3 py-2.5 outline-none">
@@ -1002,7 +1009,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             const tables = {};
             const totalTables = Math.max(4, Math.min(40, Number(count) || 12));
             for (let i = 1; i <= totalTables; i++) {
-                tables[`T${i}`] = { id: `T${i}`, type: 'table', number: i, name: `Tavolo ${i}`, covers: 2, status: 'free', items: [], createdAt: null };
+                tables[`T${i}`] = { id: `T${i}`, type: 'table', number: i, name: `Tavolo ${i}`, covers: 0, status: 'free', items: [], createdAt: null };
             }
             return tables;
         }
@@ -1235,11 +1242,14 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
         function updateHeaderBadges() {
             const activeForno = state.kdsTickets.filter(t => (t.status === 'preparing' || t.status === 'ready') && getTicketStation(t) === 'forno').length;
             const activeCucina = state.kdsTickets.filter(t => (t.status === 'preparing' || t.status === 'ready') && getTicketStation(t) === 'cucina').length;
+            const activeSala = state.kdsTickets.filter(t => (t.status === 'preparing' || t.status === 'ready') && getTicketStation(t) === 'sala').length;
             if (document.getElementById('header-kds-forno-count')) document.getElementById('header-kds-forno-count').textContent = activeForno;
             if (document.getElementById('header-kds-cucina-count')) document.getElementById('header-kds-cucina-count').textContent = activeCucina;
+            if (document.getElementById('header-kds-sala-count')) document.getElementById('header-kds-sala-count').textContent = activeSala;
             if (document.getElementById('kds-tab-forno-count')) document.getElementById('kds-tab-forno-count').textContent = activeForno;
             if (document.getElementById('kds-tab-cucina-count')) document.getElementById('kds-tab-cucina-count').textContent = activeCucina;
-            if (document.getElementById('nav-kds-badge')) document.getElementById('nav-kds-badge').textContent = activeForno + activeCucina;
+            if (document.getElementById('kds-tab-sala-count')) document.getElementById('kds-tab-sala-count').textContent = activeSala;
+            if (document.getElementById('nav-kds-badge')) document.getElementById('nav-kds-badge').textContent = activeForno + activeCucina + activeSala;
             const o = state.orders[state.selectedOrderId];
             if (document.getElementById('nav-comanda-badge') && o) {
                 document.getElementById('nav-comanda-badge').textContent = o.type === 'table' ? `T${o.number}` : 'ASP';
@@ -1252,13 +1262,13 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
         function getItemStation(item) {
             const cat = (item.category || '').toLowerCase();
             if (cat.includes('fritt') || cat.includes('tegamin') || cat.includes('cucin')) return 'cucina';
-            if (cat.includes('bibit') || cat.includes('vin') || cat.includes('birr') || cat.includes('liquor') || cat.includes('gelat') || cat.includes('dolc')) return 'bar';
+            if (cat.includes('bibit') || cat.includes('vin') || cat.includes('birr') || cat.includes('liquor') || cat.includes('amar') || cat.includes('gelat') || cat.includes('dolc') || cat.includes('sal')) return 'sala';
             return 'forno';
         }
 
         function getTicketStation(ticket) {
             if (ticket.station) return ticket.station;
-            if (Array.isArray(ticket.items) && ticket.items.length > 0) return getItemStation(ticket.items[0]) === 'cucina' ? 'cucina' : 'forno';
+            if (Array.isArray(ticket.items) && ticket.items.length > 0) return getItemStation(ticket.items[0]);
             return 'forno';
         }
 
@@ -1333,7 +1343,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
 
         function renderComandaMenu() {
             const search = (document.getElementById('menu-search-input')?.value || '').toLowerCase().trim();
-            const filtered = state.menu.filter(i => (state.selectedCategory === 'Tutte' || i.category === state.selectedCategory) && (!search || i.name.toLowerCase().includes(search) || (i.desc && i.desc.toLowerCase().includes(search))));
+            const filtered = state.menu.filter(i => i.id !== 'p_cov' && (state.selectedCategory === 'Tutte' || i.category === state.selectedCategory) && (!search || i.name.toLowerCase().includes(search) || (i.desc && i.desc.toLowerCase().includes(search))));
             document.getElementById('comanda-products-grid').innerHTML = filtered.map(item => !item.available ? `<div class="p-3 rounded-xl bg-slate-100 opacity-60">${item.name} (Esaurito)</div>` : `
                 <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
                     <div class="flex justify-between gap-2">
@@ -1486,14 +1496,19 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             const o = state.orders[state.selectedOrderId]; if (!o) return;
             const unsent = o.items.filter(i => !i.sentToKitchen);
             if (unsent.length === 0) return showToast('Nessun nuovo articolo da inviare', 'warning');
+            if (o.type === 'table' && (!o.covers || o.covers <= 0)) {
+                showToast('⚠️ Ricorda di inserire i coperti del tavolo con i tasti + e -', 'warning');
+            }
             const forno = unsent.filter(i => getItemStation(i) === 'forno');
             const cucina = unsent.filter(i => getItemStation(i) === 'cucina');
+            const sala = unsent.filter(i => getItemStation(i) === 'sala');
             const now = Date.now(), label = o.type === 'table' ? `Tavolo ${o.number}` : `Asporto: ${o.customerName}`;
             if (forno.length) state.kdsTickets.push({ ticketId: 'KDS_F_' + now, orderId: o.id, station: 'forno', targetLabel: label, isTakeaway: o.type === 'takeaway', sentAt: now, status: 'preparing', items: JSON.parse(JSON.stringify(forno)) });
             if (cucina.length) state.kdsTickets.push({ ticketId: 'KDS_C_' + (now + 1), orderId: o.id, station: 'cucina', targetLabel: label, isTakeaway: o.type === 'takeaway', sentAt: now, status: 'preparing', items: JSON.parse(JSON.stringify(cucina)) });
+            if (sala.length) state.kdsTickets.push({ ticketId: 'KDS_S_' + (now + 2), orderId: o.id, station: 'sala', targetLabel: label, isTakeaway: o.type === 'takeaway', sentAt: now, status: 'preparing', items: JSON.parse(JSON.stringify(sala)) });
             o.items.forEach(i => i.sentToKitchen = true); o.status = 'waiting';
             saveState(true, 'SEND_KITCHEN'); playNotificationSound('send'); renderComandaSummary();
-            showToast('Inviato al reparto!', 'success');
+            showToast('Inviato ai reparti!', 'success');
         }
 
         // --- KDS ---
@@ -1504,11 +1519,16 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             document.getElementById(`kds-station-${st}`)?.classList.add('bg-brand-600', 'text-white');
             const list = state.kdsTickets.filter(t => (filter === 'active' ? t.status === 'preparing' : (filter === 'ready' ? t.status === 'ready' : t.status !== 'served')) && (st === 'all' || getTicketStation(t) === st));
             document.getElementById('kds-tickets-grid').innerHTML = list.length === 0 ? '<div class="col-span-full bg-white rounded-2xl p-10 text-center text-slate-500">Nessuna comanda in coda.</div>' : list.map(t => {
-                const isCucina = getTicketStation(t) === 'cucina';
-                return `<div class="bg-white rounded-2xl shadow-md border-2 ${isCucina ? 'border-sky-400' : 'border-amber-400'} overflow-hidden flex flex-col justify-between">
+                const station = getTicketStation(t);
+                const isCucina = station === 'cucina';
+                const isSala = station === 'sala';
+                const borderCls = isCucina ? 'border-sky-400' : (isSala ? 'border-emerald-400' : 'border-amber-400');
+                const headerCls = isCucina ? 'bg-sky-900' : (isSala ? 'bg-emerald-900' : 'bg-slate-900');
+                const stationLabel = isCucina ? '🍟 CUCINA' : (isSala ? '🥂 SALA' : '🔥 FORNO');
+                return `<div class="bg-white rounded-2xl shadow-md border-2 ${borderCls} overflow-hidden flex flex-col justify-between">
                     <div>
-                        <div class="p-3.5 ${isCucina ? 'bg-sky-900' : 'bg-slate-900'} text-white flex justify-between items-center">
-                            <div><span class="text-[10px] font-bold uppercase">${isCucina ? '🍟 CUCINA' : '🔥 FORNO'}</span><h4 class="font-extrabold text-lg">${t.targetLabel}</h4></div>
+                        <div class="p-3.5 ${headerCls} text-white flex justify-between items-center">
+                            <div><span class="text-[10px] font-bold uppercase">${stationLabel}</span><h4 class="font-extrabold text-lg">${t.targetLabel}</h4></div>
                             <span class="bg-black/30 px-2 py-1 rounded text-xs font-bold">${Math.floor((Date.now() - t.sentAt) / 60000)}m</span>
                         </div>
                         <div class="p-3.5 divide-y">${t.items.map(i => `<div class="py-2"><strong>${i.qty}x ${i.name}</strong>${i.notes ? `<p class="text-xs bg-amber-100 p-1 rounded mt-1">📝 ${i.notes}</p>` : ''}</div>`).join('')}</div>
