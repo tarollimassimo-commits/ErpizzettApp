@@ -66,7 +66,7 @@
                 padding-bottom: calc(84px + env(safe-area-inset-bottom));
             }
             input, select, textarea {
-                font-size: 16px !important; /* Stop zoom automatico iOS Safari */
+                font-size: 16px !important;
             }
             button {
                 min-height: 44px;
@@ -155,7 +155,7 @@
             </div>
         </div>
 
-        <!-- Barra Navigazione (in alto su Desktop, fissa in basso su Smartphone) -->
+        <!-- Barra Navigazione -->
         <nav id="main-nav-bar" class="bg-slate-800 border-t border-slate-700/80 overflow-x-auto">
             <div class="max-w-7xl mx-auto px-1.5 sm:px-6 flex items-center justify-between sm:justify-start gap-1 sm:gap-2 py-1.5">
                 <button onclick="switchTab('sala')" id="nav-sala" class="nav-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap">
@@ -196,7 +196,7 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                     <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Mappa Sala & Banco Asporto</h2>
-                    <p class="text-xs sm:text-sm text-slate-500">Seleziona un tavolo o crea un ordine d'asporto</p>
+                    <p class="text-xs sm:text-sm text-slate-500">Premi un tavolo per aprire direttamente la sua comanda</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                     <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -238,7 +238,7 @@
         <!-- 2. VISTA PRESA COMANDA (CAMERIERE) -->
         <section id="view-comanda" class="view-section hidden">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-                <div class="lg:col-span-7 space-y-3 sm:space-y-4">
+                <div id="comanda-menu-anchor" class="lg:col-span-7 space-y-3 sm:space-y-4">
                     <div class="bg-white p-3.5 sm:p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center justify-between">
                         <div class="flex items-center gap-2">
                             <label for="active-order-select" class="text-xs font-bold uppercase text-slate-500 whitespace-nowrap">Ordine:</label>
@@ -256,19 +256,24 @@
                 </div>
 
                 <!-- Riepilogo Comanda -->
-                <div class="lg:col-span-5" id="comanda-summary-anchor">
+                <div class="lg:col-span-5" id="comanda-summary-anchor" style="scroll-margin-top: 76px;">
                     <div class="bg-white rounded-2xl shadow-md border border-slate-200 flex flex-col h-full lg:sticky lg:top-32">
-                        <div class="p-4 border-b border-slate-200 bg-slate-50 rounded-t-2xl flex items-center justify-between gap-2">
-                            <div>
-                                <span class="text-xs font-bold uppercase tracking-wider text-brand-600" id="comanda-target-type">TAVOLO SALA</span>
-                                <h3 class="text-xl font-extrabold text-slate-900" id="comanda-target-title">Tavolo 1</h3>
+                        <div class="p-4 border-b border-slate-200 bg-slate-50 rounded-t-2xl space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-brand-600" id="comanda-target-type">TAVOLO SALA</span>
+                                    <h3 class="text-xl font-extrabold text-slate-900" id="comanda-target-title">Tavolo 1</h3>
+                                </div>
+                                <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
+                                    <span class="text-xs font-semibold text-slate-600">Cop.:</span>
+                                    <button onclick="changeCovers(-1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">-</button>
+                                    <span id="comanda-covers" class="font-extrabold text-sm w-6 text-center">2</span>
+                                    <button onclick="changeCovers(1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">+</button>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
-                                <span class="text-xs font-semibold text-slate-600">Cop.:</span>
-                                <button onclick="changeCovers(-1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">-</button>
-                                <span id="comanda-covers" class="font-extrabold text-sm w-6 text-center">2</span>
-                                <button onclick="changeCovers(1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-lg">+</button>
-                            </div>
+                            <button type="button" onclick="scrollToComandaMenu()" class="lg:hidden w-full py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i data-lucide="plus-circle" class="w-4 h-4 text-brand-400"></i> Aggiungi dal Menu
+                            </button>
                         </div>
 
                         <div id="comanda-items-list" class="p-4 flex-1 space-y-3 lg:max-h-[45vh] lg:overflow-y-auto"></div>
@@ -335,6 +340,25 @@
 
         <!-- 4. VISTA CASSA & INCASSI -->
         <section id="view-cassa" class="view-section hidden space-y-5">
+            <!-- Barra Chiusura Serata con data da calendario -->
+            <div class="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+                        <i data-lucide="calendar-check" class="w-5 h-5 text-brand-400"></i> Chiusura Serata & Storico
+                    </h2>
+                    <p class="text-xs text-slate-400">Salva i contatori della serata in corso con la data selezionata (anche dopo mezzanotte) e azzera per il giorno successivo.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex items-center gap-2 bg-slate-800 px-3 py-2 rounded-xl border border-slate-700">
+                        <label for="close-evening-date" class="text-xs font-bold text-slate-300 whitespace-nowrap">Data Serata:</label>
+                        <input type="date" id="close-evening-date" class="bg-transparent text-white text-sm font-bold outline-none cursor-pointer">
+                    </div>
+                    <button type="button" onclick="closeEveningAndSaveHistory()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-extrabold px-4 py-2.5 rounded-xl text-sm shadow transition flex items-center gap-2">
+                        <i data-lucide="archive" class="w-4 h-4"></i> Chiusura Serata
+                    </button>
+                </div>
+            </div>
+
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
                     <span class="text-xs font-bold uppercase text-slate-400">Incasso Serata</span>
@@ -364,7 +388,7 @@
             </div>
 
             <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <h3 class="text-lg font-extrabold text-slate-900 mb-3">Storico Conti Saldati</h3>
+                <h3 class="text-lg font-extrabold text-slate-900 mb-3">Conti Saldati (Serata in Corso)</h3>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
                         <thead>
@@ -377,6 +401,29 @@
                             </tr>
                         </thead>
                         <tbody id="cassa-history-table" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Storico Serate Archiviate -->
+            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="text-lg font-extrabold text-slate-900 mb-1 flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-brand-600"></i> Storico Serate Salvate
+                </h3>
+                <p class="text-xs text-slate-500 mb-3">Archivio delle chiusure effettuate con data da calendario e orario effettivo di chiusura.</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                                <th class="py-2.5 px-3">Data Serata</th>
+                                <th class="py-2.5 px-3">Chiusa il / Ora</th>
+                                <th class="py-2.5 px-3 text-center">Conti</th>
+                                <th class="py-2.5 px-3">Dettaglio Metodi</th>
+                                <th class="py-2.5 px-3 text-right">Totale Incassato</th>
+                                <th class="py-2.5 px-3 text-right">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody id="evening-history-table" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
             </div>
@@ -803,6 +850,10 @@ function doPost(e) {
       const s = body.saleRecord;
       ss.getSheetByName('Storico_Incassi').appendRow([nowIso, s.targetName, s.method, Number(s.discount || 0), Number(s.finalTotal || 0), station]);
     }
+    if (action === 'CLOSE_EVENING' && body.eveningRecord) {
+      const ev = body.eveningRecord;
+      ss.getSheetByName('Storico_Serate').appendRow([ev.serviceDate, ev.closedAtLabel, ev.ordersCount, Number(ev.cashTotal || 0), Number(ev.posTotal || 0), Number(ev.finalTotal || 0), station]);
+    }
     return jsonResponse_({ ok: true, updatedAt: nowIso, action: action });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err.toString() });
@@ -813,6 +864,7 @@ function doPost(e) {
 function ensureSheets_(ss) {
   if (!ss.getSheetByName('Ordini_Attivi')) { ss.insertSheet('Ordini_Attivi').appendRow(['ID', 'Tavolo', 'Stato', 'Coperti', 'Articoli', 'Totale', 'Ora']); }
   if (!ss.getSheetByName('Storico_Incassi')) { ss.insertSheet('Storico_Incassi').appendRow(['Data', 'Tavolo', 'Metodo', 'Sconto', 'Totale', 'Postazione']); }
+  if (!ss.getSheetByName('Storico_Serate')) { ss.insertSheet('Storico_Serate').appendRow(['Data Serata', 'Chiusura Effettiva', 'N. Conti', 'Contanti', 'POS/Altro', 'Totale Incassato', 'Postazione']); }
   if (!ss.getSheetByName('Menu')) { ss.insertSheet('Menu').appendRow(['ID', 'Categoria', 'Nome', 'Prezzo', 'Disponibilità', 'Ingredienti']); }
   if (!ss.getSheetByName('Stato_JSON')) { ss.insertSheet('Stato_JSON').appendRow(['JSON', 'UPDATE', 'POSTAZIONE']); }
 }
@@ -848,6 +900,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             orders: {},
             kdsTickets: [],
             closedSales: [],
+            eveningHistory: [], // Storico delle serate chiuse con data da calendario
             selectedCheckoutId: null,
             checkoutDiscount: 0,
             checkoutDiscountType: 'euro',
@@ -864,13 +917,8 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
         let pdfParsedItems = [];
         let customizerState = { menuItem: null, dough: 'normale', extras: [], customExtras: [], removals: [], notes: '', qty: 1 };
 
-        // --- GESTIONE TASTO INDIETRO SMARTPHONE (Doppia pressione per uscire) ---
-        const navHistoryState = {
-            stack: ['sala'],
-            lastBackAt: 0,
-            exitWindowMs: 2000,
-            bypassPop: false
-        };
+        // --- GESTIONE TASTO INDIETRO SMARTPHONE ---
+        const navHistoryState = { stack: ['sala'], lastBackAt: 0, exitWindowMs: 2000, bypassPop: false };
 
         function getTopOpenModal() {
             return Array.from(document.querySelectorAll('.app-modal')).find(m => !m.classList.contains('hidden')) || null;
@@ -881,20 +929,13 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             history.pushState({ app: 'erpizzettapp', guard: true }, '', location.href);
 
             window.addEventListener('popstate', () => {
-                if (navHistoryState.bypassPop) {
-                    navHistoryState.bypassPop = false;
-                    return;
-                }
-
-                // 1. Se c'è un modale aperto, chiudilo e resta nell'app
+                if (navHistoryState.bypassPop) { navHistoryState.bypassPop = false; return; }
                 const openModal = getTopOpenModal();
                 if (openModal) {
                     openModal.classList.add('hidden');
                     history.pushState({ app: 'erpizzettapp', guard: true }, '', location.href);
                     return;
                 }
-
-                // 2. Se sei in una schermata diversa da Sala, torna alla precedente
                 if (navHistoryState.stack.length > 1) {
                     navHistoryState.stack.pop();
                     const prevTab = navHistoryState.stack[navHistoryState.stack.length - 1] || 'sala';
@@ -902,8 +943,6 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
                     history.pushState({ app: 'erpizzettapp', guard: true }, '', location.href);
                     return;
                 }
-
-                // 3. Se sei su Sala: doppio "Indietro" entro 2 secondi per uscire
                 const now = Date.now();
                 if (now - navHistoryState.lastBackAt <= navHistoryState.exitWindowMs) {
                     navHistoryState.bypassPop = true;
@@ -921,6 +960,11 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
+        function scrollToComandaMenu() {
+            const el = document.getElementById('comanda-menu-anchor');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
         function initApp() {
             loadState();
             updateClock();
@@ -933,12 +977,25 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             const codeArea = document.getElementById('apps-script-code-area');
             if (codeArea) codeArea.value = GOOGLE_APPS_SCRIPT_TEMPLATE;
 
+            const dateInput = document.getElementById('close-evening-date');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getLocalDateIso();
+            }
+
             setupSyncLoop();
             updateSyncStatusUI('idle');
             navHistoryState.stack = [state.currentTab || 'sala'];
             switchTab(state.currentTab || 'sala', true);
             initBackButtonGuard();
             lucide.createIcons();
+        }
+
+        function getLocalDateIso() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
         }
 
         function createEmptyTables(count = 12) {
@@ -958,14 +1015,17 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
                     state = { ...state, ...parsed, syncConfig: { ...state.syncConfig, ...(parsed.syncConfig || {}) } };
                     if (!state.menu || state.menu.length === 0) state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
                     if (!state.orders || Object.keys(state.orders).length === 0) state.orders = createEmptyTables(state.tableCount);
+                    if (!Array.isArray(state.eveningHistory)) state.eveningHistory = [];
                 } else {
                     state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
                     state.orders = createEmptyTables(state.tableCount);
+                    state.eveningHistory = [];
                     saveState(false);
                 }
             } catch (e) {
                 state.menu = JSON.parse(JSON.stringify(DEFAULT_MENU));
                 state.orders = createEmptyTables(12);
+                state.eveningHistory = [];
             }
         }
 
@@ -1023,7 +1083,15 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
         }
 
         function buildSyncPayload() {
-            return { tableCount: state.tableCount, menu: state.menu, orders: state.orders, kdsTickets: state.kdsTickets, closedSales: state.closedSales, lastModifiedAt: state.lastModifiedAt };
+            return {
+                tableCount: state.tableCount,
+                menu: state.menu,
+                orders: state.orders,
+                kdsTickets: state.kdsTickets,
+                closedSales: state.closedSales,
+                eveningHistory: state.eveningHistory,
+                lastModifiedAt: state.lastModifiedAt
+            };
         }
 
         async function pushStateToGoogleSheet(actionName = 'SYNC_STATE', extraBody = {}) {
@@ -1067,6 +1135,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
                         if (data.payload.orders) state.orders = data.payload.orders;
                         if (Array.isArray(data.payload.kdsTickets)) state.kdsTickets = data.payload.kdsTickets;
                         if (Array.isArray(data.payload.closedSales)) state.closedSales = data.payload.closedSales;
+                        if (Array.isArray(data.payload.eveningHistory)) state.eveningHistory = data.payload.eveningHistory;
                         state.lastModifiedAt = data.payload.lastModifiedAt;
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
                         updateHeaderBadges();
@@ -1148,9 +1217,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
 
             if (!fromPopState) {
                 const top = navHistoryState.stack[navHistoryState.stack.length - 1];
-                if (top !== tabName) {
-                    navHistoryState.stack.push(tabName);
-                }
+                if (top !== tabName) navHistoryState.stack.push(tabName);
             }
 
             if (tabName === 'sala') renderSala();
@@ -1226,7 +1293,16 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             lucide.createIcons();
         }
 
-        function openOrderForTable(id) { state.selectedOrderId = id; switchTab('comanda'); }
+        // Quando premo su un tavolo, apre direttamente la sua comanda senza scorrere tutto il menu
+        function openOrderForTable(id) {
+            state.selectedOrderId = id;
+            switchTab('comanda');
+            setTimeout(() => {
+                const anchor = document.getElementById('comanda-summary-anchor');
+                if (anchor) anchor.scrollIntoView({ behavior: 'instant', block: 'start' });
+            }, 40);
+        }
+
         function openNewTakeawayModal() {
             const now = new Date(); now.setMinutes(now.getMinutes() + 20);
             document.getElementById('ta-name').value = '';
@@ -1379,7 +1455,7 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             document.getElementById('comanda-target-title').textContent = o.type === 'table' ? `Tavolo ${o.number}` : o.customerName;
             document.getElementById('comanda-covers').textContent = o.type === 'table' ? o.covers : 'Asp.';
             const list = document.getElementById('comanda-items-list');
-            list.innerHTML = o.items.length === 0 ? '<div class="text-center py-8 text-slate-400 text-sm">Comanda vuota</div>' : o.items.map(i => `
+            list.innerHTML = o.items.length === 0 ? '<div class="text-center py-8 text-slate-400 text-sm">Comanda vuota. Usa "Aggiungi dal Menu" per inserire piatti.</div>' : o.items.map(i => `
                 <div class="p-3 rounded-xl border ${i.sentToKitchen ? 'bg-slate-50 border-slate-200' : 'bg-amber-50 border-amber-300'} flex justify-between gap-2">
                     <div>
                         <span class="font-extrabold text-sm">${i.name}</span>
@@ -1459,18 +1535,103 @@ function jsonResponse_(obj) { return ContentService.createTextOutput(JSON.string
             showToast('Invio annullato: modifica in Comanda', 'info');
         }
 
-        // --- CASSA ---
+        // --- CASSA & CHIUSURA SERATA CON STORICO ---
         function renderCassa() {
+            const dateInput = document.getElementById('close-evening-date');
+            if (dateInput && !dateInput.value) dateInput.value = getLocalDateIso();
+
             const rev = state.closedSales.reduce((s, c) => s + c.finalTotal, 0);
+            const cashTotal = state.closedSales.filter(c => c.method === 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
+            const posTotal = state.closedSales.filter(c => c.method !== 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
             const open = Object.values(state.orders).filter(o => o.items.length > 0);
             document.getElementById('kpi-total-revenue').textContent = formatEuro(rev);
+            document.getElementById('kpi-methods-breakdown').textContent = `Contanti: ${formatEuro(cashTotal)} • POS: ${formatEuro(posTotal)}`;
             document.getElementById('kpi-closed-orders').textContent = state.closedSales.length;
             document.getElementById('kpi-open-tables').textContent = open.length;
             document.getElementById('kpi-pending-revenue').textContent = formatEuro(open.reduce((s, o) => s + calculateOrderTotal(o), 0));
             document.getElementById('cassa-open-list').innerHTML = open.length === 0 ? '<p class="text-sm text-slate-400">Nessun tavolo aperto.</p>' : open.map(o => `<button onclick="selectCheckoutOrder('${o.id}')" class="w-full p-3.5 rounded-xl border-2 flex justify-between ${state.selectedCheckoutId === o.id ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}"><span class="font-extrabold">${o.name}</span><span class="font-extrabold">${formatEuro(calculateOrderTotal(o))}</span></button>`).join('');
             renderCheckoutPanel();
-            document.getElementById('cassa-history-table').innerHTML = state.closedSales.map(s => `<tr><td class="py-2 px-3">${new Date(s.closedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</td><td class="py-2 px-3 font-bold">${s.targetName}</td><td class="py-2 px-3">${s.method}</td><td class="py-2 px-3">${formatEuro(s.discount)}</td><td class="py-2 px-3 text-right font-extrabold text-emerald-600">${formatEuro(s.finalTotal)}</td></tr>`).join('');
+            document.getElementById('cassa-history-table').innerHTML = state.closedSales.length === 0
+                ? '<tr><td colspan="5" class="py-5 text-center text-slate-400">Nessun conto chiuso nella serata in corso.</td></tr>'
+                : state.closedSales.map(s => `<tr><td class="py-2 px-3">${new Date(s.closedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</td><td class="py-2 px-3 font-bold">${s.targetName}</td><td class="py-2 px-3">${s.method}</td><td class="py-2 px-3">${formatEuro(s.discount)}</td><td class="py-2 px-3 text-right font-extrabold text-emerald-600">${formatEuro(s.finalTotal)}</td></tr>`).join('');
+            renderEveningHistory();
         }
+
+        function renderEveningHistory() {
+            const tbody = document.getElementById('evening-history-table');
+            if (!tbody) return;
+            if (!state.eveningHistory || state.eveningHistory.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">Nessuna serata ancora archiviata nello storico.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = state.eveningHistory.map(ev => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${ev.serviceDate}</td>
+                    <td class="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">${ev.closedAtLabel}</td>
+                    <td class="py-2.5 px-3 text-center font-bold">${ev.ordersCount}</td>
+                    <td class="py-2.5 px-3 text-xs text-slate-600">Contanti: ${formatEuro(ev.cashTotal)} • POS/Altro: ${formatEuro(ev.posTotal)}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold text-emerald-600 whitespace-nowrap">${formatEuro(ev.finalTotal)}</td>
+                    <td class="py-2.5 px-3 text-right">
+                        <button onclick="deleteEveningRecord('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">Elimina</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function closeEveningAndSaveHistory() {
+            const dateInput = document.getElementById('close-evening-date');
+            const serviceDate = (dateInput && dateInput.value) ? dateInput.value : getLocalDateIso();
+            const openCount = Object.values(state.orders).filter(o => o.items.length > 0).length;
+            const totalRev = state.closedSales.reduce((s, c) => s + c.finalTotal, 0);
+
+            if (openCount > 0) {
+                const proceed = confirm(`Attenzione: ci sono ancora ${openCount} tavoli/asporti aperti.\nVuoi comunque chiudere la serata del ${serviceDate}, salvare lo storico e azzerare tutti i contatori per il giorno successivo?`);
+                if (!proceed) return;
+            } else {
+                const proceed = confirm(`Confermi la chiusura della serata del ${serviceDate}?\nIncasso: ${formatEuro(totalRev)} (${state.closedSales.length} conti).\nI contatori verranno salvati nello storico e azzerati per domani.`);
+                if (!proceed) return;
+            }
+
+            const now = new Date();
+            const closedAtLabel = now.toLocaleDateString('it-IT') + ' ' + now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            const cashTotal = state.closedSales.filter(c => c.method === 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
+            const posTotal = state.closedSales.filter(c => c.method !== 'Contanti').reduce((s, c) => s + c.finalTotal, 0);
+
+            const eveningRecord = {
+                id: 'EV_' + Date.now(),
+                serviceDate: serviceDate,
+                closedAt: now.toISOString(),
+                closedAtLabel: closedAtLabel,
+                ordersCount: state.closedSales.length,
+                cashTotal: cashTotal,
+                posTotal: posTotal,
+                finalTotal: totalRev,
+                sales: JSON.parse(JSON.stringify(state.closedSales))
+            };
+
+            if (!Array.isArray(state.eveningHistory)) state.eveningHistory = [];
+            state.eveningHistory.unshift(eveningRecord);
+
+            // Azzeramento contatori e tavoli per il giorno successivo
+            state.closedSales = [];
+            state.orders = createEmptyTables(state.tableCount);
+            state.kdsTickets = [];
+            state.selectedOrderId = 'T1';
+            state.selectedCheckoutId = null;
+
+            saveState(true, 'CLOSE_EVENING', { eveningRecord });
+            renderCassa();
+            showToast(`Serata ${serviceDate} salvata nello storico! Contatori azzerati.`, 'success');
+        }
+
+        function deleteEveningRecord(id) {
+            if (!confirm('Vuoi eliminare questa serata dallo storico?')) return;
+            state.eveningHistory = (state.eveningHistory || []).filter(e => e.id !== id);
+            saveState(true, 'SYNC_STATE');
+            renderEveningHistory();
+            showToast('Record rimosso dallo storico', 'info');
+        }
+
         function selectCheckoutOrder(id) { state.selectedCheckoutId = id; renderCassa(); }
         function renderCheckoutPanel() {
             const o = state.orders[state.selectedCheckoutId];
